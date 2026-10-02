@@ -21,6 +21,7 @@ struct AddProjectItemView: View {
     @Environment(\.dismissWindow) private var dismissWindow
 
     @State private var projectID: String?
+    @State private var ownerID: String?
     @State private var mode: Mode = .create
     @State private var maximumSheetHeight: CGFloat?
     @State private var isSubmitting = false
@@ -31,6 +32,7 @@ struct AddProjectItemView: View {
     init(store: ProjectStore, projectID: String?, presentation: Presentation = .sheet, initialQuickEntry: String? = nil) {
         self.store = store
         _projectID = State(initialValue: projectID)
+        _ownerID = State(initialValue: projectID.flatMap { store.project(id: $0)?.owner.id } ?? store.selectedOwnerId)
         self.presentation = presentation
         self.initialQuickEntry = initialQuickEntry
         _draft = State(initialValue: NewProjectItemDraft(
@@ -46,6 +48,7 @@ struct AddProjectItemView: View {
     private var isWorking: Bool { isSubmitting }
     private var project: Project? { projectID.flatMap { store.project(id: $0) } }
     private var canEditProject: Bool { projectID.map { store.canEditProject(id: $0) } ?? false }
+    private var availableProjects: [Project] { ownerID.map { store.projects(ownerID: $0) } ?? [] }
     private var repositories: [String] { project.map { store.repositorySuggestions(in: $0) } ?? [] }
 
     var body: some View {
@@ -93,6 +96,7 @@ struct AddProjectItemView: View {
             }
             if presentation == .window, projectID == nil {
                 if store.projects.isEmpty { await store.loadProjects() }
+                ownerID = store.selectedOwnerId
                 projectID = store.selectedProjectId
             }
             if draft.repository.isEmpty {
@@ -101,6 +105,18 @@ struct AddProjectItemView: View {
             draft.reconcileStatus(in: project)
             if draft.usesQuickEntry, !QuickCreateParser.parse(draft.quickEntry).title.isEmpty {
                 applyQuickEntry()
+            }
+        }
+        .projectUsage(store: store, projectIDs: Set(projectID.map { [$0] } ?? []), refresh: false)
+        .task(id: ownerID) {
+            guard presentation == .window, let owner = store.owners.first(where: { $0.id == ownerID }) else { return }
+            do {
+                try await store.loadProjectCatalog(for: owner)
+                guard !Task.isCancelled else { return }
+                if projectID == nil { projectID = availableProjects.first?.id }
+            } catch {
+                guard !Task.isCancelled else { return }
+                validationMessage = error.localizedDescription
             }
         }
         .task(id: projectID) {
@@ -142,13 +158,12 @@ struct AddProjectItemView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     if store.owners.count > 1 {
-                        Menu(project?.owner.login ?? String(localized: "Owner")) {
+                        Menu(store.owners.first { $0.id == ownerID }?.login ?? String(localized: "Owner")) {
                             ForEach(store.owners) { owner in
                                 Button(owner.login) {
-                                    Task {
-                                        await store.selectOwner(owner)
-                                        projectID = store.selectedProjectId
-                                    }
+                                    guard ownerID != owner.id else { return }
+                                    projectID = nil
+                                    ownerID = owner.id
                                 }
                             }
                         }
@@ -157,10 +172,10 @@ struct AddProjectItemView: View {
                     }
                     Picker("Project", selection: $projectID) {
                         if projectID == nil { Text("Select Project").tag(String?.none) }
-                        ForEach(store.projects) { project in
+                        ForEach(availableProjects) { project in
                             Text(project.title).tag(Optional(project.id))
                         }
-                        if let project, !store.projects.contains(where: { $0.id == project.id }) {
+                        if let project, !availableProjects.contains(where: { $0.id == project.id }) {
                             Text(project.title).tag(Optional(project.id))
                         }
                     }

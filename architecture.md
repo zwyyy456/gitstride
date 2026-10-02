@@ -24,17 +24,18 @@
 
 ## 状态所有权
 
-- `ProjectStore` 是全部远程 `Project` 快照、项目目录顺序、当前项目、状态筛选、远程 mutation、加载/错误状态、更新时间和当前用户的唯一可写真源。未确认的创建和内容编辑只作为 Store 持有的内存待同步操作及展示投影，不写入已确认快照或项目缓存；项目目录与关注偏好只保存排序或关注引用，不复制完整项目快照。
+- `ProjectStore` 是全部远程 `Project` 快照、按 Owner 保存的项目目录顺序、桌面共享项目选择及状态筛选、远程 mutation、加载/错误状态、更新时间和当前用户的唯一可写真源。未确认的创建和内容编辑只作为 Store 持有的内存待同步操作及展示投影，不写入已确认快照或项目缓存；项目目录与关注偏好只保存排序或关注引用，不复制完整项目快照。
 - `MyWorkStore` 只拥有关注项目引用和关注视图筛选偏好，并从 `ProjectStore` 的快照派生关注项目列表；不得直接请求 GitHub、保存远程快照或执行远程 mutation。
 - 个人待办由 `ProjectStore` 持有按当前账号查询的 Issue/PR 摘要及加载状态，使用内容 node ID，不伪造 Project membership。查询不受关注列表约束；关注项目仍独立决定本地监控范围。个人查询按类别合并进行中请求，连接失效时取消并清空；内容 mutation 会取消重叠查询，并在完成后刷新已加载类别。摘要不写入偏好或项目缓存。个人条目与 Project 条目按内容 node ID 共用详情缓存和编辑冲突控制；个人编辑不依赖 Project membership，确认结果同步到已加载的关联项目与个人摘要。
 - `GitStrideModel` 负责 app 级组合与跨功能编排，包括 My Work 刷新、监控生命周期、通知动作和静音/稍后提醒偏好。它不复制 `ProjectStore` 的远程实体状态。
 - `AutomationSetupModel` 负责自动化的 setup session、配置草稿、连接健康和管理操作；它由 `GitStrideModel` 持有，设置窗口不得创建竞争实例。
 - `ProjectStore` 保持 `@MainActor` 隔离。所有会改变可观察 UI 状态的结果必须回到该 owner 应用。
 - `NewProjectItemDraft` 是双端共享的创建表单模型，集中推导可选状态、优先级、默认状态与提交条件；平台 View 只装配控件，Store 仍验证当前权限、连接和字段身份。
-- Views 只持有搜索文本、输入草稿、表单校验、焦点、局部展开状态等 surface-local presentation state；不得复制可写的项目集合、当前项目或远程 mutation 状态。
+- Views 只持有搜索文本、输入草稿、表单校验、焦点、局部展开状态等 surface-local presentation state；不得复制可写的项目集合或远程 mutation 状态。移动窗口独立持有 Owner、项目选择和导航路径；桌面菜单栏与工作区仍共享项目选择，新增表单独立持有其目标项目。
 - 工作区的已保存视图只持久化用户命名、筛选身份和显示偏好；筛选与交付统计从 `ProjectStore` 的完整项目投影派生。看板隐藏列只影响看板呈现，不缩小表格或交付统计的数据范围。
 - `ProjectDisplayPreferences` 集中拥有展示偏好的键集合、项目/保存视图命名空间和复制、删除逻辑；View 通过其键继续使用 `@AppStorage`，不另建可写的偏好快照。
 - `ProjectWorkPreferences` 通过 `@AppStorage` 集中管理已保存工作视图、项目布局与看板隐藏列的编码、整体更新及关联展示偏好的复制、删除；普通项目和已保存视图都至少保留一个有效状态列，默认优先显示活跃工作流状态；看板只持有当前筛选和选择，不维护第二份持久化视图集合。
+- 项目快照按 Project ID 共享，目录按 Owner 独立加载。窗口与表单登记正在使用的项目；目录更新或取消关注不得移除仍被展示、草稿或进行中写入使用的快照。自动刷新覆盖前台登记的项目与关注项目，关闭一个窗口只解除该窗口的登记；连接失效清空登记和快照。
 - 菜单栏和看板可以采用不同的局部展示状态，但共享项目选择和远程数据。一个 surface 的出现或消失不得重建全局 store。
 - `GitHubService`、`GitHubAuthentication`、`ProjectMonitor` 和 `ProjectCache` 以 actor 隔离外部副作用或后台任务，不发布第二套可观察业务状态。
 - `GitStrideModel` 持有设备授权任务、用户可见的授权进度和连接切换；`GitHubAuthentication` 拥有单次连接的凭据生命周期。关闭设置或菜单栏不会取消设备授权，用户取消或切换连接会使其失效。
