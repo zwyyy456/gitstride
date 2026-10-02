@@ -5,12 +5,22 @@ struct MobileAddItemView: View {
     let projectID: String
     private var project: Project? { store.project(id: projectID) }
     @Environment(\.dismiss) private var dismiss
-    @State private var draft = NewProjectItemDraft()
+    @State private var draft: NewProjectItemDraft
     @State private var existing = false
     @State private var query = ""
     @State private var results: [GitHubItemCandidate] = []
     @State private var isWorking = false
     @State private var errorMessage: String?
+
+    init(store: ProjectStore, projectID: String) {
+        self.store = store
+        self.projectID = projectID
+        let project = store.project(id: projectID)
+        var draft = NewProjectItemDraft()
+        draft.repository = project.map { store.defaultIssueRepository(in: $0) } ?? ""
+        draft.reconcileStatus(in: project)
+        _draft = State(initialValue: draft)
+    }
 
     private var statuses: [String] { NewProjectItemDraft.statusOptions(in: project) }
     private var priorities: [String] { NewProjectItemDraft.priorityOptions(in: project) }
@@ -37,10 +47,6 @@ struct MobileAddItemView: View {
                             .disabled(isWorking || !draft.canSubmit(in: project))
                     }
                 }
-            }
-            .onAppear {
-                draft.repository = project.map { store.defaultIssueRepository(in: $0) } ?? ""
-                draft.reconcileStatus(in: project)
             }
             .onChange(of: statuses) { _, _ in draft.reconcileStatus(in: project) }
         }
