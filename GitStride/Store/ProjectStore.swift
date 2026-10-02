@@ -854,6 +854,10 @@ final class ProjectStore {
 
     var repositorySuggestions: [String] {
         guard let project = selectedProject else { return [] }
+        return repositorySuggestions(in: project)
+    }
+
+    func repositorySuggestions(in project: Project) -> [String] {
         let linked = project.linkedRepositories.sorted()
         let used = Set(project.items.compactMap(\.repositoryName)).subtracting(linked)
         return linked + used.sorted()
