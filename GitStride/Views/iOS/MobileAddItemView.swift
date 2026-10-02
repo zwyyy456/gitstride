@@ -6,6 +6,8 @@ struct MobileAddItemView: View {
     private var project: Project? { store.project(id: projectID) }
     @Environment(\.dismiss) private var dismiss
     @State private var draft: NewProjectItemDraft
+    @State private var initialDraft: NewProjectItemDraft
+    @State private var confirmingDiscard = false
     @State private var existing = false
     @State private var query = ""
     @State private var results: [GitHubItemCandidate] = []
@@ -20,8 +22,10 @@ struct MobileAddItemView: View {
         draft.repository = project.map { store.defaultIssueRepository(in: $0) } ?? ""
         draft.reconcileStatus(in: project)
         _draft = State(initialValue: draft)
+        _initialDraft = State(initialValue: draft)
     }
 
+    private var hasChanges: Bool { draft != initialDraft }
     private var statuses: [String] { NewProjectItemDraft.statusOptions(in: project) }
     private var priorities: [String] { NewProjectItemDraft.priorityOptions(in: project) }
 
@@ -40,7 +44,13 @@ struct MobileAddItemView: View {
             .disabled(isWorking)
             .navigationTitle("Add to Project")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        if hasChanges { confirmingDiscard = true }
+                        else { dismiss() }
+                    }
+                    .disabled(isWorking)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if !existing {
                         Button("Create", action: create)
@@ -49,7 +59,15 @@ struct MobileAddItemView: View {
                 }
             }
             .projectUsage(store: store, projectIDs: [projectID], refresh: false)
-            .onChange(of: statuses) { _, _ in draft.reconcileStatus(in: project) }
+            .onChange(of: statuses) { _, _ in
+                draft.reconcileStatus(in: project)
+                initialDraft.reconcileStatus(in: project)
+            }
+        }
+        .interactiveDismissDisabled(hasChanges || isWorking)
+        .confirmationDialog("Discard Changes?", isPresented: $confirmingDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { dismiss() }
+            Button("Continue Editing", role: .cancel) {}
         }
     }
 
