@@ -1,134 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Clear filters" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clear filters"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除筛选"
-          }
-        }
-      }
-    },
-    "Search results" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search results"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索结果"
-          }
-        }
-      }
-    },
-    "Your followed projects have no open items." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your followed projects have no open items."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关注的项目中没有未完成条目。"
-          }
-        }
-      }
-    },
-    "No open items" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No open items"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂无未完成条目"
-          }
-        }
-      }
-    },
-    "Try another search or clear the filters." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Try another search or clear the filters."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请尝试其他搜索词，或清除筛选条件。"
-          }
-        }
-      }
-    },
-    "Couldn’t load followed projects" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn’t load followed projects"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法加载关注项目"
-          }
-        }
-      }
-    },
-    "Select items" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select items"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择条目"
-          }
-        }
-      }
-    },
-    "No followed projects" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No followed projects"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未关注任何项目"
-          }
-        }
-      }
-    },
     "" : {
       "shouldTranslate" : false
     },
@@ -2744,6 +2616,22 @@
         }
       }
     },
+    "Clear filters" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear filters"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除筛选"
+          }
+        }
+      }
+    },
     "Clear Filters" : {
       "localizations" : {
         "en" : {
@@ -3287,6 +3175,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法加载%@"
+          }
+        }
+      }
+    },
+    "Couldn’t load followed projects" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t load followed projects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载关注项目"
           }
         }
       }
@@ -3893,6 +3797,9 @@
           }
         }
       }
+    },
+    "Discard Changes?" : {
+
     },
     "Discard this pending edit?" : {
 
@@ -6500,6 +6407,9 @@
         }
       }
     },
+    "Loading was cancelled. Try again." : {
+
+    },
     "Loading…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7308,6 +7218,22 @@
         }
       }
     },
+    "No followed projects" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No followed projects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未关注任何项目"
+          }
+        }
+      }
+    },
     "No Followed Projects" : {
       "localizations" : {
         "en" : {
@@ -7536,6 +7462,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无里程碑"
+          }
+        }
+      }
+    },
+    "No open items" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No open items"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无未完成条目"
           }
         }
       }
@@ -10656,6 +10598,22 @@
         }
       }
     },
+    "Search results" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search results"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索结果"
+          }
+        }
+      }
+    },
     "Search scope" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10866,6 +10824,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择所有者"
+          }
+        }
+      }
+    },
+    "Select items" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select items"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择条目"
           }
         }
       }
@@ -12656,6 +12630,22 @@
         }
       }
     },
+    "Try another search or clear the filters." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another search or clear the filters."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请尝试其他搜索词，或清除筛选条件。"
+          }
+        }
+      }
+    },
     "Try removing filters or changing your search." : {
       "localizations" : {
         "en" : {
@@ -13298,6 +13288,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的更改尚未提交到 GitHub。"
+          }
+        }
+      }
+    },
+    "Your followed projects have no open items." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your followed projects have no open items."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关注的项目中没有未完成条目。"
           }
         }
       }
