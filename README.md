@@ -2,21 +2,21 @@
 
 English · [简体中文](README.zh-CN.md)
 
-A native macOS app for GitHub Projects. Check projects from the menu bar, organize work in Board or Table, and edit issues without switching to the browser.
+A native GitHub Projects app for Mac, iPhone, and iPad. On Mac, check projects from the menu bar, organize work in Board or Table, and edit issues without switching to the browser.
 
-[Website](https://gitstride.hyperseek.tech) · [Download](https://gitstride.hyperseek.tech/download) · [Documentation](https://gitstride.hyperseek.tech/docs) · [GitHub Releases](https://github.com/zwyyy456/GitStride/releases)
+[Website](https://gitstride.hyperseek.tech) · [macOS Download](https://gitstride.hyperseek.tech/download) · [iPhone & iPad — App Store](https://apps.apple.com/app/gitstride/id6815105988) · [Documentation](https://gitstride.hyperseek.tech/docs) · [GitHub Releases](https://github.com/zwyyy456/GitStride/releases)
 
 ## Features
 
 - **Menu bar and workspace** — check projects quickly, or open a full window with Board, Table, Roadmap, search, and filters.
-- **My Work and local views** — automatically find assigned issues, your pull requests, and review requests across GitHub. Follow projects separately for cross-project views and monitoring.
+- **My Work and local views** — automatically find assigned issues, your pull requests, and review requests across GitHub. No project following is required for these queries. Follow projects separately for cross-project views and monitoring.
 - **Issue editing** — create issues and manage assignees, labels, milestones, parent/sub-issues, and dependencies.
 - **Project notifications** — get configured reminders about status, assignment, and due dates while the app runs.
 - **Optional PR automation** — update matching personal Projects as linked pull requests progress, even after you quit the app.
 
 Available in English and Simplified Chinese. GitHub project names, custom statuses, and user content keep their original text.
 
-## Quick start
+## Quick start (macOS)
 
 Requires **macOS 14 (Sonoma) or later** and a GitHub.com account. Desktop browsing supports personal and organization Projects; GitHub Enterprise Server is not supported.
 
@@ -25,6 +25,8 @@ Requires **macOS 14 (Sonoma) or later** and a GitHub.com account. Desktop browsi
 3. Choose your personal account or organization and open an existing Project.
 
 The GitHub Release build can also reuse a `gh` login; see the [getting started guide](https://gitstride.hyperseek.tech/docs/getting-started). PR automation uses separate, optional authorization and is not required to browse or edit projects.
+
+When installing the GitHub App for PR automation, choose **All repositories** or **Only select repositories**. One automation connection covers the repositories included in that installation. The selected Project defines the status mapping used across matching personal Projects. See the [automation guide](https://gitstride.hyperseek.tech/docs/automation) for setup details.
 
 Desktop OAuth requests `repo project read:org offline_access`; `repo` includes private repository access and code read/write permissions. OAuth credentials stay in macOS Keychain; the local project cache can contain unencrypted private content. See [privacy and permissions](https://gitstride.hyperseek.tech/privacy) for details.
 
@@ -39,7 +41,7 @@ Report problems in [GitHub Issues](https://github.com/zwyyy456/GitStride/issues)
 
 ## Building from source
 
-The current development toolchain is Xcode 26.5. macOS 14 is the app's deployment target, not the required version of Xcode.
+The build has been verified with Xcode 27.2. macOS 14 is the app's deployment target, not the required version of Xcode.
 
 ```bash
 git clone https://github.com/zwyyy456/GitStride.git gitstride
@@ -50,9 +52,9 @@ xcodebuild -project GitStride.xcodeproj -scheme GitStride \
 
 Before building, open `GitStride.xcodeproj`, select the GitStride target, and choose your own development team under Signing & Capabilities. The command above uses the project’s signing configuration, including the signature required by Sparkle’s hardened-runtime library validation.
 
-The `GITSTRIDE_OAUTH_CLIENT_ID` build setting is a public desktop OAuth App ID. For your own distribution, register an OAuth App, enable Device Flow, and set its Client ID on both app targets. Do not embed a Client Secret. The `GitStrideAppStore` scheme supports OAuth login only and excludes Sparkle; this build target does not imply availability in the Mac App Store.
+The `GITSTRIDE_OAUTH_CLIENT_ID` build setting is a public desktop OAuth App ID. For your own distribution, register an OAuth App, enable Device Flow, and set its Client ID on both app targets. Do not embed a Client Secret. The `GitStrideAppStore` scheme supports OAuth login only and excludes Sparkle.
 
-The `GitStrideAppStore` target and scheme support native macOS and iPhone/iPad (iOS 17+); select the corresponding run destination in Xcode. See the [iOS guide](docs/ios.md) for its current scope and build instructions. This does not imply App Store availability.
+The `GitStrideAppStore` target and scheme support native macOS and iPhone/iPad (iOS 17+); select the corresponding run destination in Xcode. The iPhone and iPad app is available on the [App Store](https://apps.apple.com/app/gitstride/id6815105988). See the [iOS guide](docs/ios.md) for its feature scope and build instructions.
 
 See [validation commands](docs-index.md#4-常用验证命令), [architecture](architecture.md), and the [release guide](docs/releasing.md). Worker development separately requires Node.js 22 or later; instructions are in [Automation/README.md](Automation/README.md).
 
