@@ -12,10 +12,8 @@ struct KanbanColumn: View {
     @Bindable var store: ProjectStore
     let isSelecting: Bool
     @Binding var selectedItemIDs: Set<String>
-    @Binding var currentItemID: String?
-    @Binding var showsKeyboardFocus: Bool
-    let moveAcross: (Int) -> Void
-    @FocusState private var keyboardItemID: String?
+    let currentItemID: String?
+    @FocusState.Binding var navigationFocus: ProjectNavigationFocus?
     let showInspector: (ItemInspectorReference) -> Void
     let reportError: (Error) -> Void
 
@@ -53,7 +51,7 @@ struct KanbanColumn: View {
             // Cards
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
-                    LazyVStack(spacing: 8) {
+                    LazyVStack(spacing: 0) {
                         if items.isEmpty {
                             Text(emptyMessage)
                                 .font(.callout)
@@ -122,13 +120,14 @@ struct KanbanColumn: View {
                                 }
                                 .focusable(store.pendingCreationState(for: item.id) == nil)
                                 .focusEffectDisabled()
-                                .focused($keyboardItemID, equals: item.id)
-                                .id(item.id)
+                                .focused($navigationFocus, equals: .item(item.id))
                                 .overlay {
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .stroke(showsKeyboardFocus && keyboardItemID == item.id ? Color.accentColor : .clear, lineWidth: 2)
+                                    RoundedRectangle(cornerRadius: 10)
+                                        .strokeBorder(currentItemID == item.id ? Color.accentColor : .clear, lineWidth: 2)
                                         .allowsHitTesting(false)
                                 }
+                                .padding(.vertical, 4)
+                                .id(item.id)
                                 .onKeyPress(.return) {
                                     guard !KeyboardInput.isEditingText, !isSelecting else { return .ignored }
                                     showInspector(ItemInspectorReference(projectID: projectID, itemID: item.id))
@@ -142,37 +141,15 @@ struct KanbanColumn: View {
                             }
                         }
                     }
-                    .padding(8)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
                 }
                 .onChange(of: currentItemID, initial: true) { _, id in
                     if let id, items.contains(where: { $0.id == id }) {
                         proxy.scrollTo(id)
-                        if showsKeyboardFocus && !KeyboardInput.isEditingText { keyboardItemID = id }
-                    } else { keyboardItemID = nil }
+                    }
                 }
             }
-        }
-        .onChange(of: showsKeyboardFocus) { _, visible in
-            if visible, let currentItemID, items.contains(where: { $0.id == currentItemID }), !KeyboardInput.isEditingText {
-                keyboardItemID = currentItemID
-            }
-        }
-        .onChange(of: keyboardItemID) { _, id in
-            if let id {
-                currentItemID = id
-                if NSApp.currentEvent?.type == .keyDown { showsKeyboardFocus = true }
-            }
-        }
-        .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
-            guard !KeyboardInput.isEditingText, keyboardItemID != nil else { return .ignored }
-            if press.key == .leftArrow || press.key == .rightArrow {
-                moveAcross(press.key == .leftArrow ? -1 : 1)
-            } else {
-                currentItemID = ItemKeyboardNavigation.next(from: currentItemID,
-                    in: items.filter { store.pendingCreationState(for: $0.id) == nil }.map(\.id),
-                    offset: press.key == .upArrow ? -1 : 1)
-            }
-            return .handled
         }
         .overlay(
             RoundedRectangle(cornerRadius: 12)
@@ -317,7 +294,7 @@ struct KanbanCard: View {
 
     private var cardBorder: some View {
         RoundedRectangle(cornerRadius: 10)
-            .stroke(
+            .strokeBorder(
                 isSelected
                     ? Color.accentColor
                     : (isHovered

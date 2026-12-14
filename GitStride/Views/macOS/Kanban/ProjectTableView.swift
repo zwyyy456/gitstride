@@ -7,7 +7,9 @@ struct ProjectTableView: View {
     @Bindable var store: ProjectStore
     @Binding var isSelecting: Bool
     @Binding var selectedItemIDs: Set<String>
-    @Binding var currentItemID: String?
+    @State private var currentItemID: String?
+    @Binding var focusRequest: ProjectFocusRequest?
+    @FocusState private var tableFocused: Bool
     let showItemDetail: (ItemInspectorReference) -> Void
     let reportError: (Error) -> Void
 
@@ -24,7 +26,8 @@ struct ProjectTableView: View {
         preferenceID: String? = nil,
         workControls: ProjectWorkControls,
         collapsedGroups: Binding<Set<ProjectTableRow.ID>>,
-        isSelecting: Binding<Bool>, selectedItemIDs: Binding<Set<String>>, currentItemID: Binding<String?>,
+        isSelecting: Binding<Bool>, selectedItemIDs: Binding<Set<String>>,
+        focusRequest: Binding<ProjectFocusRequest?>,
         showItemDetail: @escaping (ItemInspectorReference) -> Void,
         reportError: @escaping (Error) -> Void
     ) {
@@ -35,7 +38,7 @@ struct ProjectTableView: View {
         self.store = store
         _isSelecting = isSelecting
         _selectedItemIDs = selectedItemIDs
-        _currentItemID = currentItemID
+        _focusRequest = focusRequest
         self.showItemDetail = showItemDetail
         self.reportError = reportError
         let preferences = ProjectDisplayPreferences(id: preferenceID ?? project.id)
@@ -66,10 +69,11 @@ struct ProjectTableView: View {
     private func selection(_ visibleItemIDs: [String]) -> Binding<Set<ProjectTableRow.ID>> {
         Binding(get: { Set(selectedItemIDs.map(ProjectTableRow.ID.item)) }, set: { ids in
             let newIDs = Set(ids.compactMap(\.itemID)).intersection(visibleItemIDs)
+            guard newIDs != selectedItemIDs else { return }
             let added = newIDs.subtracting(selectedItemIDs)
             selectedItemIDs = newIDs
             if let lastAdded = visibleItemIDs.last(where: { added.contains($0) }) { currentItemID = lastAdded }
-            else if selectedItemIDs.count == 1 { currentItemID = selectedItemIDs.first }
+            else if selectedItemIDs.count <= 1 { currentItemID = selectedItemIDs.first }
             if selectedItemIDs.count > 1 { isSelecting = true }
         })
     }
@@ -80,8 +84,20 @@ struct ProjectTableView: View {
         let visibleItemIDs = rows.visibleItemIDs(collapsed: collapsedGroups)
             .filter { store.pendingCreationState(for: $0) == nil }
         ScrollViewReader { proxy in
+            // The native table owns scrolling for mouse selection. Only explicit keyboard moves scroll here.
+            let keyboardSelection = Binding<String?>(get: { currentItemID }, set: { id in
+                currentItemID = id
+                if let id { proxy.scrollTo(ProjectTableRow.ID.item(id)) }
+            })
             table(rows, selection: selection(visibleItemIDs))
-                .onChange(of: currentItemID) { _, id in if let id { proxy.scrollTo(ProjectTableRow.ID.item(id)) } }
+                .focused($tableFocused)
+                .handleProjectFocus($focusRequest, projectID: project.id) { request in
+                    tableFocused = true
+                    guard let id = request.target(in: visibleItemIDs) else { return }
+                    if case .first = request { keyboardSelection.wrappedValue = id }
+                    else if currentItemID != id { currentItemID = id }
+                    if !isSelecting, selectedItemIDs != [id] { selectedItemIDs = [id] }
+                }
                 .tableStyle(.inset)
                 .alternatingRowBackgrounds(.disabled)
                 .font(.system(size: 13))
@@ -95,7 +111,7 @@ struct ProjectTableView: View {
                           let item = items.first(where: { $0.id == id }) else { return }
                     open(item)
                 }
-                .itemSelectionKeyboard(ids: visibleItemIDs, current: $currentItemID,
+                .itemSelectionKeyboard(ids: visibleItemIDs, current: keyboardSelection,
                     selected: $selectedItemIDs, isSelecting: $isSelecting)
                 .onKeyPress(.return) {
                     guard !KeyboardInput.isEditingText else { return .ignored }
@@ -107,7 +123,7 @@ struct ProjectTableView: View {
                 }
                 .onKeyPress(keys: [.upArrow, .downArrow]) { press in
                     guard !KeyboardInput.isEditingText, press.modifiers.isEmpty else { return .ignored }
-                    currentItemID = ItemKeyboardNavigation.next(from: currentItemID, in: visibleItemIDs,
+                    keyboardSelection.wrappedValue = ItemKeyboardNavigation.next(from: currentItemID, in: visibleItemIDs,
                         offset: press.key == .upArrow ? -1 : 1)
                     if !isSelecting { selectedItemIDs = Set(currentItemID.map { [$0] } ?? []) }
                     return .handled
@@ -118,9 +134,9 @@ struct ProjectTableView: View {
                     else { selectedItemIDs.insert(currentItemID) }
                     return .handled
                 }
-                .onChange(of: items.map(\.id)) { _, ids in selectedItemIDs.formIntersection(ids) }
                 .onChange(of: visibleItemIDs) { old, new in
-                    currentItemID = ItemKeyboardNavigation.reconciled(currentItemID, old: old, new: new)
+                    guard let previous = currentItemID, !new.contains(previous) else { return }
+                    currentItemID = ItemKeyboardNavigation.reconciled(previous, old: old, new: new)
                     if !isSelecting { selectedItemIDs = Set(currentItemID.map { [$0] } ?? []) }
                 }
                 .overlay {

@@ -10,12 +10,57 @@ extension ProjectLayout {
     }
 }
 
+// Arrow navigation stays on the surface, including when the destination is offscreen.
+// Tab and schedule drags can focus their controls directly.
+enum ProjectNavigationFocus: Hashable {
+    case surface
+    case item(String)
+    case schedule(String)
+
+    func itemID(cursor: String?) -> String? {
+        switch self {
+        case .surface: cursor
+        case .item(let id), .schedule(let id): id
+        }
+    }
+}
+
+extension View {
+    func projectNavigationFocus(_ focus: FocusState<ProjectNavigationFocus?>.Binding,
+                                currentItemID: Binding<String?>, ids: [String],
+                                projectID: String, request: Binding<ProjectFocusRequest?>) -> some View {
+        background {
+            Color.clear.contentShape(Rectangle()).onTapGesture {
+                currentItemID.wrappedValue = nil
+            }
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused(focus, equals: .surface)
+        .handleProjectFocus(request, projectID: projectID) { currentItemID.wrappedValue = $0.target(in: ids) }
+    }
+
+    func handleProjectFocus(_ request: Binding<ProjectFocusRequest?>, projectID: String,
+                            apply: @escaping @MainActor (ProjectFocusRequest) -> Void) -> some View {
+        let pending = request.wrappedValue
+        return task(id: pending) {
+            guard !Task.isCancelled, let pending, pending.projectID == projectID,
+                  pending == request.wrappedValue else { return }
+            request.wrappedValue = nil
+            guard !KeyboardInput.isEditingText, NSApp.keyWindow?.attachedSheet == nil,
+                  NSApp.keyWindow?.sheetParent == nil else { return }
+            apply(pending)
+        }
+    }
+}
+
 struct KanbanBoardView: View {
     @Bindable var store: ProjectStore
     @Bindable var myWorkStore: MyWorkStore
     @Environment(\.openSettings) private var openSettings
     let toggleFollowing: (Project) async -> Void
     let showItemDetail: (ItemInspectorReference) -> Void
+    @Binding var focusRequest: ProjectFocusRequest?
     @Binding var searchText: String
     @Binding var isSelecting: Bool
     private var workPreferences = ProjectWorkPreferences()
@@ -25,7 +70,8 @@ struct KanbanBoardView: View {
     @State private var viewName = ""
     @State private var addItemPresentation: AddItemPresentation?
     @State private var collapsedTableGroups: Set<ProjectTableRow.ID> = []
-    @State private var currentItemID: String?
+    @State private var keyboardCursor: String?
+    @FocusState private var navigationFocus: ProjectNavigationFocus?
     @State private var showsRoadmapOptions = false
     @State private var searchPresented = false
     @State private var selectedItemIDs: Set<String> = []
@@ -41,13 +87,22 @@ struct KanbanBoardView: View {
     init(store: ProjectStore, myWorkStore: MyWorkStore,
          toggleFollowing: @escaping (Project) async -> Void,
          showItemDetail: @escaping (ItemInspectorReference) -> Void,
+         focusRequest: Binding<ProjectFocusRequest?>,
          searchText: Binding<String>, isSelecting: Binding<Bool>) {
         self.store = store
         self.myWorkStore = myWorkStore
         self.toggleFollowing = toggleFollowing
         self.showItemDetail = showItemDetail
+        _focusRequest = focusRequest
         _searchText = searchText
         _isSelecting = isSelecting
+    }
+
+    private var currentItemID: Binding<String?> {
+        Binding(get: { navigationFocus?.itemID(cursor: keyboardCursor) }, set: { id in
+            keyboardCursor = id
+            if navigationFocus != .surface { navigationFocus = .surface }
+        })
     }
 
     private func layoutSelection(_ current: ProjectLayout) -> Binding<ProjectLayout> {
@@ -55,6 +110,7 @@ struct KanbanBoardView: View {
             guard current != layout, let id = store.selectedProjectId else { return }
             do {
                 try workPreferences.setLayout(layout, projectID: id, viewID: selectedViewID)
+                focusRequest = .surface(id)
             } catch { report(error) }
         })
     }
@@ -106,7 +162,7 @@ struct KanbanBoardView: View {
                 AddProjectItemView(store: store, projectID: presentation.projectID, initialQuickEntry: presentation.quickEntry)
             }
             .onChange(of: store.selectedProjectId) { _, _ in
-                currentItemID = nil
+                keyboardCursor = nil
                 searchText = ""
                 workFilter = ProjectWorkFilter()
                 selectedViewID = nil
@@ -131,7 +187,13 @@ struct KanbanBoardView: View {
             .onChange(of: tablePreferenceID) { _, _ in collapsedTableGroups.removeAll() }
             .onChange(of: workFilter) { _, _ in selectedItemIDs.removeAll() }
             .onChange(of: searchText) { _, _ in selectedItemIDs.removeAll() }
-            .onChange(of: layout) { _, _ in selectedItemIDs.removeAll(); currentItemID = nil }
+            .onChange(of: layout) { _, _ in
+                selectedItemIDs.removeAll()
+                keyboardCursor = nil
+            }
+            .onChange(of: navigationFocus) { _, focus in
+                if focus != .surface { keyboardCursor = nil }
+            }
             .onChange(of: isSelecting) { _, isSelecting in
                 if isSelecting == false {
                     selectedItemIDs.removeAll()
@@ -430,13 +492,17 @@ struct KanbanBoardView: View {
     }
 
     private func commandContext(layout: ProjectLayout) -> WorkspaceCommandContext {
+        let commandItemID = ItemKeyboardNavigation.commandTarget(
+            in: layout, selection: selectedItemIDs, isSelecting: isSelecting,
+            focusedID: currentItemID.wrappedValue
+        )
         var context = WorkspaceCommandContext(
             projectID: store.selectedProjectId,
             find: .init(id: "find", title: WorkspaceShortcut.find.title, shortcut: .find,
                         symbol: "magnifyingglass", perform: { searchPresented = true }),
-            itemReference: !isSelecting ? currentItemID.flatMap { id in
+            itemReference: commandItemID.flatMap { id in
                 store.selectedProject.map { ItemInspectorReference(projectID: $0.id, itemID: id) }
-            } : nil,
+            },
             refresh: .init(
                 id: "refresh-project",
                 title: String(localized: "Refresh Project"),
@@ -620,8 +686,9 @@ struct KanbanBoardView: View {
                     workControls: controls,
                     collapsedGroups: $collapsedTableGroups,
                     isSelecting: $isSelecting,
-                    selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID,
-                    showItemDetail: openItemDetail,
+                    selectedItemIDs: $selectedItemIDs,
+                    focusRequest: $focusRequest,
+                    showItemDetail: showItemDetail,
                     reportError: report
                 )
                 .id(tablePreferenceID)
@@ -642,8 +709,10 @@ struct KanbanBoardView: View {
         ProjectRoadmapView(
             project: controls.project, items: controls.matchingItems, store: store,
             preferenceID: tablePreferenceID, isSelecting: $isSelecting,
-            selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID,
-            showsOptions: $showsRoadmapOptions, showItemDetail: openItemDetail,
+            selectedItemIDs: $selectedItemIDs, currentItemID: currentItemID,
+            navigationFocus: $navigationFocus, focusRequest: $focusRequest,
+            showsOptions: $showsRoadmapOptions,
+            showItemDetail: showItemDetail,
             clearFilters: controls.clearFilters, reportError: report
         )
         .id(tablePreferenceID)
@@ -694,14 +763,10 @@ struct KanbanBoardView: View {
             store: store, project: controls.project, items: controls.matchingItems,
             statuses: visibleStatuses(in: controls.project), preferenceID: tablePreferenceID,
             emptyMessage: workFilter.isActive || !itemSearchText.isEmpty ? String(localized: "No matching items") : String(localized: "No items"),
-            isSelecting: $isSelecting, selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID,
-            showInspector: openItemDetail, reportError: report
+            isSelecting: $isSelecting, selectedItemIDs: $selectedItemIDs, currentItemID: currentItemID,
+            navigationFocus: $navigationFocus, focusRequest: $focusRequest,
+            showInspector: showItemDetail, reportError: report
         )
-    }
-
-    private func openItemDetail(_ reference: ItemInspectorReference) {
-        currentItemID = reference.itemID
-        showItemDetail(reference)
     }
 
     private var selectedItems: [ProjectItem] {

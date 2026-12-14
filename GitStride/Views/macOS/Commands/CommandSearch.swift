@@ -21,13 +21,56 @@ enum CommandSearch {
     }
 }
 
+/// The sidebar and navigation stack may request focus before the rows have loaded.
+enum ProjectFocusRequest: Equatable {
+    case surface(String)
+    case first(String)
+    case restore(ItemInspectorReference)
+
+    var projectID: String {
+        switch self {
+        case .surface(let id), .first(let id): id
+        case .restore(let item): item.projectID
+        }
+    }
+
+    func target(in visibleIDs: [String]) -> String? {
+        switch self {
+        case .surface: nil
+        case .first: visibleIDs.first
+        case .restore(let item): visibleIDs.contains(item.itemID) ? item.itemID : nil
+        }
+    }
+}
+
 enum ItemKeyboardNavigation {
+    // The last navigation position can outlive both focus and selection.
+    static func commandTarget(in layout: ProjectLayout, selection: Set<String>, isSelecting: Bool,
+                              focusedID: String?) -> String? {
+        guard !isSelecting else { return nil }
+        switch layout {
+        case .table:
+            return selection.count == 1 ? selection.first : nil
+        case .board, .roadmap:
+            return focusedID
+        }
+    }
+
     static func next<ID: Equatable>(from current: ID?, in items: [ID], offset: Int) -> ID? {
         guard !items.isEmpty else { return nil }
         guard let current, let index = items.firstIndex(of: current) else {
             return offset < 0 ? items.last : items.first
         }
         return items[min(max(index + offset, 0), items.count - 1)]
+    }
+
+    static func vertical(from current: String?, columns: [[String]], offset: Int) -> String? {
+        if let current, let column = columns.first(where: { $0.contains(current) }) {
+            return next(from: current, in: column, offset: offset)
+        }
+        return offset < 0
+            ? columns.last(where: { !$0.isEmpty })?.last
+            : columns.first(where: { !$0.isEmpty })?.first
     }
 
     static func horizontal(from current: String?, columns: [[String]], offset: Int) -> String? {

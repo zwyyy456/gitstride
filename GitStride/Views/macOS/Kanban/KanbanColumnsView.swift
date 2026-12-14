@@ -10,11 +10,10 @@ struct KanbanColumnsView: View {
     @Binding var isSelecting: Bool
     @Binding var selectedItemIDs: Set<String>
     @Binding var currentItemID: String?
+    @FocusState.Binding var navigationFocus: ProjectNavigationFocus?
+    @Binding var focusRequest: ProjectFocusRequest?
     let showInspector: (ItemInspectorReference) -> Void
     let reportError: (Error) -> Void
-    @State private var showsKeyboardFocus = false
-    @FocusState private var boardFocused: Bool
-    @FocusedValue(\.itemCommandScope) private var itemCommandScope
 
     private static let minimumColumnWidth: CGFloat = 260
     private static let idealOverflowColumnWidth: CGFloat = 280
@@ -60,10 +59,8 @@ struct KanbanColumnsView: View {
                                 status: status, items: buckets[column.id] ?? [], emptyMessage: emptyMessage,
                                 allStatuses: allStatuses, store: store,
                                 isSelecting: isSelecting, selectedItemIDs: $selectedItemIDs,
-                                currentItemID: $currentItemID, showsKeyboardFocus: $showsKeyboardFocus,
-                                moveAcross: { offset in
-                                    currentItemID = ItemKeyboardNavigation.horizontal(from: currentItemID, columns: itemColumns, offset: offset)
-                                },
+                                currentItemID: currentItemID,
+                                navigationFocus: $navigationFocus,
                                 showInspector: showInspector, reportError: reportError
                             )
                             .frame(width: columnWidth, height: geometry.size.height - 32)
@@ -73,43 +70,42 @@ struct KanbanColumnsView: View {
                     .padding(16)
                 }
                 .onChange(of: currentItemID) { _, id in
-                    if let index = itemColumns.firstIndex(where: { $0.contains(id ?? "") }) {
+                    if let id, let index = itemColumns.firstIndex(where: { $0.contains(id) }) {
                         proxy.scrollTo(columns[index].id ?? "no-status")
                     }
                 }
             }
             .id([preferenceID, includesNoStatus ? "includes-no-status" : "statuses-only"] + statuses.map(\.id))
         }
-        .background {
-            Color.clear.contentShape(Rectangle()).onTapGesture { boardFocused = true }
-        }
-        .focusable().focusEffectDisabled().focused($boardFocused)
+        .projectNavigationFocus($navigationFocus, currentItemID: $currentItemID, ids: selectableIDs,
+                                projectID: project.id, request: $focusRequest)
         .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
-            guard boardFocused, !KeyboardInput.isEditingText, press.modifiers.isEmpty else { return .ignored }
-            showsKeyboardFocus = true
+            guard navigationFocus != nil, !KeyboardInput.isEditingText,
+                  press.modifiers.intersection([.command, .option, .control, .shift]).isEmpty else { return .ignored }
             if press.key == .leftArrow || press.key == .rightArrow {
                 currentItemID = ItemKeyboardNavigation.horizontal(from: currentItemID, columns: itemColumns,
                     offset: press.key == .leftArrow ? -1 : 1)
             } else {
-                let column = itemColumns.first { $0.contains(currentItemID ?? "") } ?? itemColumns.first(where: { !$0.isEmpty }) ?? []
-                currentItemID = ItemKeyboardNavigation.next(from: currentItemID, in: column,
+                currentItemID = ItemKeyboardNavigation.vertical(from: currentItemID, columns: itemColumns,
                     offset: press.key == .upArrow ? -1 : 1)
             }
             return .handled
         }
-        .background(WorkspaceKeyHandler(onPointerDown: { showsKeyboardFocus = false }) { event in
-            if itemCommandScope == true { showsKeyboardFocus = true }
-            return false
-        })
-        .onAppear {
-            if let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseUp].contains(event.type) {
-                showsKeyboardFocus = false
-            }
+        .onKeyPress(.return) {
+            guard navigationFocus == .surface, !isSelecting, let currentItemID else { return .ignored }
+            showInspector(ItemInspectorReference(projectID: project.id, itemID: currentItemID))
+            return .handled
+        }
+        .onKeyPress(.space) {
+            guard navigationFocus == .surface, isSelecting, let currentItemID else { return .ignored }
+            if !selectedItemIDs.insert(currentItemID).inserted { selectedItemIDs.remove(currentItemID) }
+            return .handled
         }
         .itemSelectionKeyboard(ids: selectableIDs, current: $currentItemID,
             selected: $selectedItemIDs, isSelecting: $isSelecting)
-        .onChange(of: itemColumns.flatMap { $0 }) { old, new in
-            currentItemID = ItemKeyboardNavigation.reconciled(currentItemID, old: old, new: new)
+        .onChange(of: selectableIDs) { old, new in
+            guard navigationFocus == .surface, let id = currentItemID, !new.contains(id) else { return }
+            currentItemID = ItemKeyboardNavigation.reconciled(id, old: old, new: new)
         }
     }
 

@@ -29,7 +29,8 @@ struct ProjectRoadmapView: View {
     @Binding var isSelecting: Bool
     @Binding var selectedItemIDs: Set<String>
     @Binding var currentItemID: String?
-    @FocusState private var keyboardItemID: String?
+    @FocusState.Binding var navigationFocus: ProjectNavigationFocus?
+    @Binding var focusRequest: ProjectFocusRequest?
     let showItemDetail: (ItemInspectorReference) -> Void
     let clearFilters: () -> Void
     let reportError: (Error) -> Void
@@ -57,7 +58,8 @@ struct ProjectRoadmapView: View {
 
     init(project: Project, items: [ProjectItem], store: ProjectStore, preferenceID: String,
          isSelecting: Binding<Bool>, selectedItemIDs: Binding<Set<String>>, currentItemID: Binding<String?>,
-         showsOptions: Binding<Bool>,
+         navigationFocus: FocusState<ProjectNavigationFocus?>.Binding,
+         focusRequest: Binding<ProjectFocusRequest?>, showsOptions: Binding<Bool>,
          showItemDetail: @escaping (ItemInspectorReference) -> Void,
          clearFilters: @escaping () -> Void, reportError: @escaping (Error) -> Void) {
         self.project = project
@@ -66,6 +68,8 @@ struct ProjectRoadmapView: View {
         _isSelecting = isSelecting
         _selectedItemIDs = selectedItemIDs
         _currentItemID = currentItemID
+        _navigationFocus = navigationFocus
+        _focusRequest = focusRequest
         _showsOptions = showsOptions
         self.showItemDetail = showItemDetail
         self.clearFilters = clearFilters
@@ -146,7 +150,7 @@ struct ProjectRoadmapView: View {
                 }
             } else {
                 GeometryReader { geometry in
-                    timeline(rows, width: geometry.size.width, startFieldID: start, endFieldID: end)
+                    timeline(rows, ids: ids, width: geometry.size.width, startFieldID: start, endFieldID: end)
                 }
             }
         }
@@ -156,17 +160,27 @@ struct ProjectRoadmapView: View {
         .sheet(isPresented: $showsOptions) { options }
         .itemSelectionKeyboard(ids: ids, current: $currentItemID,
             selected: $selectedItemIDs, isSelecting: $isSelecting)
-        .onChange(of: items.map(\.id)) { _, ids in selectedItemIDs.formIntersection(ids) }
         .onChange(of: ids) { old, new in
-            currentItemID = ItemKeyboardNavigation.reconciled(currentItemID, old: old, new: new)
+            guard navigationFocus == .surface, let id = currentItemID, !new.contains(id) else { return }
+            currentItemID = ItemKeyboardNavigation.reconciled(id, old: old, new: new)
         }
-        .onChange(of: keyboardItemID) { _, id in if let id { currentItemID = id } }
         .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-            guard !KeyboardInput.isEditingText, keyboardItemID != nil else { return .ignored }
-            currentItemID = ItemKeyboardNavigation.next(from: currentItemID,
-                in: ids,
+            guard !KeyboardInput.isEditingText, navigationFocus != nil,
+                  press.modifiers.intersection([.command, .option, .control, .shift]).isEmpty else { return .ignored }
+            currentItemID = ItemKeyboardNavigation.next(from: currentItemID, in: ids,
                 offset: press.key == .upArrow ? -1 : 1)
-            keyboardItemID = currentItemID
+            return .handled
+        }
+        .onKeyPress(.return) {
+            guard navigationFocus == .surface, !isSelecting,
+                  let item = items.first(where: { $0.id == currentItemID }) else { return .ignored }
+            activate(item)
+            return .handled
+        }
+        .onKeyPress(.space) {
+            guard navigationFocus == .surface, isSelecting,
+                  let item = items.first(where: { $0.id == currentItemID }) else { return .ignored }
+            activate(item)
             return .handled
         }
     }
@@ -226,7 +240,7 @@ struct ProjectRoadmapView: View {
 
     // One vertical scroller owns both columns. Only the timeline scrolls horizontally;
     // its measured offset also positions the fixed date header.
-    private func timeline(_ rows: [Row], width: CGFloat, startFieldID: String, endFieldID: String) -> some View {
+    private func timeline(_ rows: [Row], ids: [String], width: CGFloat, startFieldID: String, endFieldID: String) -> some View {
         let leftWidth = min(titleWidth, max(180, width * 0.45))
         let viewport = max(1, width - leftWidth - 1)
         let dayWidth = max(1, viewport / zoom.visibleDays)
@@ -314,7 +328,13 @@ struct ProjectRoadmapView: View {
                             }
                             .coordinateSpace(name: "roadmapHorizontal")
                             .onPreferenceChange(RoadmapHorizontalOffset.self) { horizontalOffset = $0 }
-                            .onAppear { proxy.scrollTo("today", anchor: .center) }
+                            .onAppear {
+                                // Returning from detail should leave the existing timeline in place.
+                                guard timelineStart == nil else { return }
+                                timelineStart = first
+                                timelineEnd = last
+                                proxy.scrollTo("today", anchor: .center)
+                            }
                             .onChange(of: todayRequest) { _, _ in proxy.scrollTo("today", anchor: .center) }
                             .onChange(of: zoom) { _, _ in proxy.scrollTo("today", anchor: .center) }
                         }
@@ -322,11 +342,12 @@ struct ProjectRoadmapView: View {
                     }
                 }
                 .onChange(of: currentItemID) { _, id in
-                    if let id { verticalProxy.scrollTo(id); if !KeyboardInput.isEditingText { keyboardItemID = id } }
+                    if let id { verticalProxy.scrollTo(id) }
                 }
             }
+            .projectNavigationFocus($navigationFocus, currentItemID: $currentItemID, ids: ids,
+                                    projectID: project.id, request: $focusRequest)
         }
-        .onAppear { timelineStart = first; timelineEnd = last }
         .onChange(of: first) { _, value in timelineStart = value }
         .onChange(of: last) { _, value in timelineEnd = value }
     }
@@ -352,7 +373,16 @@ struct ProjectRoadmapView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .focused($keyboardItemID, equals: item.id)
+            .focused($navigationFocus, equals: .item(item.id))
+            .focusEffectDisabled()
+            .overlay {
+                if currentItemID == item.id {
+                    RoundedRectangle(cornerRadius: 5)
+                        .strokeBorder(Color.accentColor, lineWidth: 2)
+                        .allowsHitTesting(false)
+                }
+            }
+            .modifier(RoadmapTitleHover())
             .onKeyPress(.return) {
                 guard !KeyboardInput.isEditingText, !isSelecting else { return .ignored }
                 activate(item)
@@ -386,7 +416,7 @@ struct ProjectRoadmapView: View {
                         first: first, dayWidth: dayWidth, color: statusColor(item),
                         isEditable: !isSelecting && store.canEditRoadmap(itemID: item.id, projectID: project.id),
                         isSaving: store.isUpdatingRoadmap(itemID: item.id, projectID: project.id),
-                        originalSchedule: schedule, focus: { currentItemID = item.id },
+                        originalSchedule: schedule, navigationFocus: $navigationFocus,
                         open: { activate(item) },
                         commit: { original, kind, days in
                             let startID = startFieldID
@@ -435,6 +465,16 @@ struct ProjectRoadmapView: View {
     }
 }
 
+private struct RoadmapTitleHover: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { isHovered = $0 }
+            .background(isHovered ? Color.accentColor.opacity(0.06) : Color.clear)
+    }
+}
+
 /// Gesture drafts stay local; the Store owns every submitted update and its shared projection.
 private struct RoadmapScheduleBar: View {
     let item: ProjectItem
@@ -447,7 +487,7 @@ private struct RoadmapScheduleBar: View {
     let isEditable: Bool
     let isSaving: Bool
     let originalSchedule: RoadmapSchedule
-    let focus: () -> Void
+    @FocusState.Binding var navigationFocus: ProjectNavigationFocus?
     let open: () -> Void
     let commit: (ProjectItem, RoadmapEditKind, Int) -> Void
 
@@ -462,7 +502,7 @@ private struct RoadmapScheduleBar: View {
     @State private var drag: Drag?
     @State private var cancelledGestureID: UUID?
     @State private var isHovered = false
-    @FocusState private var isFocused: Bool
+    private var isFocused: Bool { navigationFocus == .schedule(item.id) }
 
     private var activeDrag: Drag? { gestureID == drag?.id ? drag : nil }
     private var proposal: Result<RoadmapEdit, Error>? {
@@ -516,8 +556,7 @@ private struct RoadmapScheduleBar: View {
             .onTapGesture(perform: open)
             .gesture(gesture(.move), including: isEditable ? .all : .none)
             .focusable()
-            .focused($isFocused)
-            .onChange(of: isFocused) { _, focused in if focused { focus() } }
+            .focused($navigationFocus, equals: .schedule(item.id))
             .onKeyPress(.return) { open(); return .handled }
             .onKeyPress(.escape) {
                 guard drag != nil else { return .ignored }
@@ -569,7 +608,7 @@ private struct RoadmapScheduleBar: View {
             .onChanged { value in
                 guard isEditable, let id = gestureID, id != cancelledGestureID else { return }
                 if drag?.id != id {
-                    isFocused = true
+                    navigationFocus = .schedule(item.id)
                     drag = Drag(id: id, item: item, kind: kind, dayWidth: dayWidth, days: 0)
                 }
                 guard let scale = drag?.dayWidth else { return }
