@@ -481,8 +481,8 @@ struct CommandPaletteView: View {
             }
             Section("Navigation") {
                 Text("Arrow keys navigate items. Return opens details. X toggles selection. Shift–Up/Down extends selection; Command–A selects visible items. Escape clears selection. In selection mode, Space toggles selection.")
-                Text("Item shortcuts work outside text fields and editors.").foregroundStyle(.secondary)
-                Text("On a board, Left and Right move between visible columns. Tab moves between controls.")
+                Text("On boards and roadmaps, use the arrow keys to highlight an item before using item shortcuts.").foregroundStyle(.secondary)
+                Text("From the sidebar, Right enters the current project. On a board, Left and Right move between visible columns. Escape returns from item details. Tab moves between controls.")
                 Text(
                     "Shortcuts apply to the active window. While editing text, typing and arrow keys stay in the editor."
                 )

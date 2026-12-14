@@ -188,7 +188,31 @@ struct ShortcutsSettingsView: View {
             } header: {
                 Text("Item Actions")
             } footer: {
-                Text("Item shortcuts work outside text fields and editors. Select or open an item to act on it; available actions depend on the item and your permissions. C adds an item in an editable project view.")
+                Text("Use the arrow keys to focus a card or roadmap item, select a table row, or open an item. Shortcuts depend on your permissions and are inactive while typing. Press C to add an item in an editable project view.")
+            }
+            Section {
+                KeyboardShortcutRow(keys: ["→"], description: String(localized: "Enter project from sidebar"))
+                KeyboardShortcutRow(keys: ["↑", "↓"], description: String(localized: "Move between items"))
+                KeyboardShortcutRow(keys: ["←", "→"], description: String(localized: "Switch board columns"))
+                KeyboardShortcutRow(keys: ["↩"], description: String(localized: "Open item details"))
+                KeyboardShortcutRow(keys: ["Esc"], description: String(localized: "Return from details or clear selection"))
+                KeyboardShortcutRow(keys: ["X"], description: String(localized: "Toggle item selection"))
+                KeyboardShortcutRow(keys: ["⇧↑ / ⇧↓"], description: String(localized: "Extend selection"))
+                KeyboardShortcutRow(keys: ["⌘", "A"], description: String(localized: "Select visible items"))
+                KeyboardShortcutRow(keys: ["Space"], description: String(localized: "Toggle item in selection mode"))
+            } header: {
+                Text("Navigation & Selection")
+            } footer: {
+                Text("Tab moves between controls. Pressing Escape from item details returns to the list and restores focus to that item.")
+            }
+            Section {
+                KeyboardShortcutRow(keys: ["⌘", "E"], description: String(localized: "Edit title and description"))
+                KeyboardShortcutRow(keys: ["⌘", "P"], description: String(localized: "Toggle Markdown preview"))
+                KeyboardShortcutRow(keys: ["⌘", "S"], description: String(localized: "Save changes"))
+                KeyboardShortcutRow(keys: ["⌘", "↩"], description: String(localized: "Submit Add to Project form"))
+                KeyboardShortcutRow(keys: ["Esc"], description: String(localized: "Cancel editing"))
+            } header: {
+                Text("Editing")
             }
             Section {
                 KeyboardShortcutRow(keys: ["⌘", "←"], description: String(localized: "Previous status tab"))
