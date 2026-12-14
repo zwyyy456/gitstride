@@ -63,7 +63,7 @@ struct ProjectTableView: View {
         })
     }
 
-    private var selection: Binding<Set<ProjectTableRow.ID>> {
+    private func selection(_ visibleItemIDs: [String]) -> Binding<Set<ProjectTableRow.ID>> {
         Binding(get: { Set(selectedItemIDs.map(ProjectTableRow.ID.item)) }, set: { ids in
             let newIDs = Set(ids.compactMap(\.itemID)).intersection(visibleItemIDs)
             let added = newIDs.subtracting(selectedItemIDs)
@@ -74,21 +74,13 @@ struct ProjectTableView: View {
         })
     }
 
-    private var visibleItemIDs: [String] {
-        let rows: [ProjectTableRow]
-        if groupsByStatus {
-            rows = ProjectTableGroup.make(items: items, statuses: project.statusOptions, sortOrder: sortOrder.wrappedValue)
-                .filter { !collapsedGroups.contains($0.id) }.flatMap(\.rows)
-        } else { rows = items.map(ProjectTableRow.init(item:)).sorted(using: sortOrder.wrappedValue) }
-        return rows.compactMap { row in
-            guard let id = row.id.itemID, store.pendingCreationState(for: id) == nil else { return nil }
-            return id
-        }
-    }
-
     var body: some View {
+        let rows = ProjectTableRows(items: items, statuses: project.statusOptions,
+                                    groupsByStatus: groupsByStatus, sortOrder: sortOrder.wrappedValue)
+        let visibleItemIDs = rows.visibleItemIDs(collapsed: collapsedGroups)
+            .filter { store.pendingCreationState(for: $0) == nil }
         ScrollViewReader { proxy in
-            table
+            table(rows, selection: selection(visibleItemIDs))
                 .onChange(of: currentItemID) { _, id in if let id { proxy.scrollTo(ProjectTableRow.ID.item(id)) } }
                 .tableStyle(.inset)
                 .alternatingRowBackgrounds(.disabled)
@@ -184,22 +176,18 @@ struct ProjectTableView: View {
     }
 
     @ViewBuilder
-    private var table: some View {
+    private func table(_ rows: ProjectTableRows, selection: Binding<Set<ProjectTableRow.ID>>) -> some View {
         if #available(macOS 14.4, *) {
-            dynamicTable
+            makeTable(rows, selection: selection) {
+                TableColumnForEach(availableFields) { field in customFieldColumn(field) }
+            }
         } else {
-            makeTable { legacyFieldColumn }
-        }
-    }
-
-    @available(macOS 14.4, *)
-    private var dynamicTable: some View {
-        makeTable {
-            TableColumnForEach(availableFields) { field in customFieldColumn(field) }
+            makeTable(rows, selection: selection) { legacyFieldColumn }
         }
     }
 
     private func makeTable<Fields: TableColumnContent>(
+        _ rows: ProjectTableRows, selection: Binding<Set<ProjectTableRow.ID>>,
         @TableColumnBuilder<ProjectTableRow, ProjectTableSort> fields: () -> Fields
     ) -> some View where Fields.TableRowValue == ProjectTableRow,
                          Fields.TableColumnSortComparator == ProjectTableSort {
@@ -214,17 +202,17 @@ struct ProjectTableView: View {
             labelsColumn
             fields()
         } rows: {
-            if groupsByStatus {
-                ForEach(ProjectTableGroup.make(items: items, statuses: project.statusOptions,
-                                              sortOrder: sortOrder.wrappedValue)) { group in
+            switch rows {
+            case .grouped(let groups):
+                ForEach(groups) { group in
                     Section(isExpanded: expansion(for: group.id)) {
                         ForEach(group.rows) { row in TableRow(row) }
                     } header: {
                         titleCell(group.header)
                     }
                 }
-            } else {
-                ForEach(items.map(ProjectTableRow.init(item:)).sorted(using: sortOrder.wrappedValue)) { row in
+            case .flat(let items):
+                ForEach(items) { row in
                     TableRow(row)
                 }
             }

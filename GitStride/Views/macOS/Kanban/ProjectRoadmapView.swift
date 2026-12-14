@@ -88,9 +88,7 @@ struct ProjectRoadmapView: View {
         ProjectDisplayPreferences.roadmapFieldID(storedEndFieldID, defaultName: "Target date", fields: project.fields)
     }
 
-    private var isConfigured: Bool { !startFieldID.isEmpty || !endFieldID.isEmpty }
-
-    private var rows: [Row] {
+    private func makeRows(startFieldID: String, endFieldID: String) -> [Row] {
         func row(_ item: ProjectItem) -> Row {
             Row(id: .item(item.id), item: item, title: item.displayTitle,
                 schedule: .make(values: item.fieldValues, fields: project.fields,
@@ -98,11 +96,12 @@ struct ProjectRoadmapView: View {
         }
         guard groupsByStatus else { return items.map(row) }
         let groups = Dictionary(grouping: items, by: { $0.statusOptionId ?? "" })
-        let known = project.statusOptions.map(\.id)
+        let statuses = project.statusOptions
+        let known = statuses.map(\.id)
         let keys = known.filter { groups[$0] != nil } + groups.keys.filter { !known.contains($0) }.sorted()
         return keys.flatMap { key -> [Row] in
             let members = groups[key] ?? []
-            let name = project.statusOptions.first { $0.id == key }?.name
+            let name = statuses.first { $0.id == key }?.name
                 ?? members.first?.status ?? String(localized: "No Status")
             return [Row(id: .group(key), item: nil, title: "\(name) · \(members.count)", schedule: nil)]
                 + members.map(row)
@@ -110,8 +109,16 @@ struct ProjectRoadmapView: View {
     }
 
     var body: some View {
+        let start = startFieldID
+        let end = endFieldID
+        let configured = !start.isEmpty || !end.isEmpty
+        let rows = configured ? makeRows(startFieldID: start, endFieldID: end) : []
+        let ids = rows.compactMap { row -> String? in
+            guard let item = row.item, store.pendingCreationState(for: item.id) == nil else { return nil }
+            return item.id
+        }
         Group {
-            if !isConfigured {
+            if !configured {
                 ContentUnavailableView {
                     Label("Set Up Roadmap", systemImage: "calendar")
                 } description: {
@@ -137,7 +144,7 @@ struct ProjectRoadmapView: View {
                 }
             } else {
                 GeometryReader { geometry in
-                    timeline(rows, width: geometry.size.width)
+                    timeline(rows, width: geometry.size.width, startFieldID: start, endFieldID: end)
                 }
             }
         }
@@ -145,7 +152,7 @@ struct ProjectRoadmapView: View {
             ToolbarGroupBoundary(placement: .secondaryAction)
             ToolbarItem(placement: .secondaryAction) {
                 Button("Today", action: goToToday)
-                    .disabled(!isConfigured || items.isEmpty)
+                    .disabled(!configured || items.isEmpty)
             }
             ToolbarGroupBoundary(placement: .secondaryAction)
             ToolbarItemGroup(placement: .secondaryAction) {
@@ -163,17 +170,17 @@ struct ProjectRoadmapView: View {
             zoom: $zoom, today: goToToday, showOptions: { showsOptions = true }
         ))
         .sheet(isPresented: $showsOptions) { options }
-        .itemSelectionKeyboard(ids: rows.compactMap(\.item).filter { store.pendingCreationState(for: $0.id) == nil }.map(\.id), current: $currentItemID,
+        .itemSelectionKeyboard(ids: ids, current: $currentItemID,
             selected: $selectedItemIDs, isSelecting: $isSelecting)
         .onChange(of: items.map(\.id)) { _, ids in selectedItemIDs.formIntersection(ids) }
-        .onChange(of: rows.compactMap { $0.item?.id }) { old, new in
+        .onChange(of: ids) { old, new in
             currentItemID = ItemKeyboardNavigation.reconciled(currentItemID, old: old, new: new)
         }
         .onChange(of: keyboardItemID) { _, id in if let id { currentItemID = id } }
         .onKeyPress(keys: [.upArrow, .downArrow]) { press in
             guard !KeyboardInput.isEditingText, keyboardItemID != nil else { return .ignored }
             currentItemID = ItemKeyboardNavigation.next(from: currentItemID,
-                in: rows.compactMap(\.item).filter { store.pendingCreationState(for: $0.id) == nil }.map(\.id),
+                in: ids,
                 offset: press.key == .upArrow ? -1 : 1)
             keyboardItemID = currentItemID
             return .handled
@@ -215,7 +222,7 @@ struct ProjectRoadmapView: View {
 
     // One vertical scroller owns both columns. Only the timeline scrolls horizontally;
     // its measured offset also positions the fixed date header.
-    private func timeline(_ rows: [Row], width: CGFloat) -> some View {
+    private func timeline(_ rows: [Row], width: CGFloat, startFieldID: String, endFieldID: String) -> some View {
         let leftWidth = min(titleWidth, max(180, width * 0.45))
         let viewport = max(1, width - leftWidth - 1)
         let dayWidth = max(1, viewport / zoom.visibleDays)
@@ -263,12 +270,14 @@ struct ProjectRoadmapView: View {
                         Divider()
                         ScrollViewReader { proxy in
                             ScrollView(.horizontal) {
-                                VStack(spacing: 0) {
+                                LazyVStack(spacing: 0) {
                                     ForEach(rows) { row in
-                                        scheduleCell(row, first: first, dayWidth: dayWidth, width: contentWidth)
+                                        scheduleCell(row, first: first, dayWidth: dayWidth, width: contentWidth,
+                                                     startFieldID: startFieldID, endFieldID: endFieldID)
                                             .frame(height: row.height)
                                     }
                                 }
+                                .frame(width: contentWidth, height: height, alignment: .topLeading)
                                 .background {
                                     Canvas { context, size in
                                         var grid = Path()
@@ -363,7 +372,8 @@ struct ProjectRoadmapView: View {
         }
     }
 
-    private func scheduleCell(_ row: Row, first: Date, dayWidth: CGFloat, width: CGFloat) -> some View {
+    private func scheduleCell(_ row: Row, first: Date, dayWidth: CGFloat, width: CGFloat,
+                              startFieldID: String, endFieldID: String) -> some View {
         ZStack(alignment: .leading) {
             if let item = row.item, let schedule = row.schedule {
                 if !schedule.dates.isEmpty {
@@ -372,7 +382,7 @@ struct ProjectRoadmapView: View {
                         first: first, dayWidth: dayWidth, color: statusColor(item),
                         isEditable: !isSelecting && store.canEditRoadmap(itemID: item.id, projectID: project.id),
                         isSaving: store.isUpdatingRoadmap(itemID: item.id, projectID: project.id),
-                        focus: { currentItemID = item.id },
+                        originalSchedule: schedule, focus: { currentItemID = item.id },
                         open: { activate(item) },
                         commit: { original, kind, days in
                             let startID = startFieldID
@@ -432,6 +442,7 @@ private struct RoadmapScheduleBar: View {
     let color: Color
     let isEditable: Bool
     let isSaving: Bool
+    let originalSchedule: RoadmapSchedule
     let focus: () -> Void
     let open: () -> Void
     let commit: (ProjectItem, RoadmapEditKind, Int) -> Void
@@ -459,7 +470,7 @@ private struct RoadmapScheduleBar: View {
     }
     private var schedule: RoadmapSchedule {
         if case .success(let edit) = proposal { return edit.schedule }
-        return .make(values: item.fieldValues, fields: fields, startFieldID: startFieldID, endFieldID: endFieldID)
+        return originalSchedule
     }
     private var feedback: String? {
         switch proposal {

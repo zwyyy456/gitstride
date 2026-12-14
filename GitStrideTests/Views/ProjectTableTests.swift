@@ -46,8 +46,13 @@ struct ProjectTableTests {
             item("c", title: "Beta", status: todo),
             item("d", title: "No status")
         ]
-        let groups = ProjectTableGroup.make(items: items, statuses: [todo, progress],
-                                           sortOrder: [ProjectTableSort(column: "title")])
+        let rows = ProjectTableRows(items: items, statuses: [todo, progress], groupsByStatus: true,
+                                    sortOrder: [ProjectTableSort(column: "title")])
+        #expect(rows.visibleItemIDs(collapsed: [.status("progress")]) == ["c", "a", "d"])
+        guard case .grouped(let groups) = rows else {
+            Issue.record("Expected status groups")
+            return
+        }
         #expect(groups.map(\.id) == [.status("todo"), .status("progress"), .status(nil)])
         #expect(groups.map { $0.rows.compactMap { $0.item?.id } } == [["c", "a"], ["b"], ["d"]])
         #expect(groups.map { $0.header.count } == [2, 1, 1])
@@ -55,6 +60,9 @@ struct ProjectTableTests {
 
         let projectOrder = ProjectTableGroup.make(items: items, statuses: [todo, progress], sortOrder: [])
         #expect(projectOrder[0].rows.compactMap { $0.item?.id } == ["a", "c"])
+        let flat = ProjectTableRows(items: items, statuses: [todo, progress], groupsByStatus: false,
+                                    sortOrder: [ProjectTableSort(column: "title")])
+        #expect(flat.visibleItemIDs(collapsed: [.status("todo")]) == ["b", "c", "d", "a"])
         let filtered = ProjectTableGroup.make(items: [items[1]], statuses: [todo, progress], sortOrder: [])
         #expect(filtered.map(\.id) == [.status("progress")])
     }

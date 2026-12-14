@@ -39,13 +39,9 @@ struct KanbanBoardView: View {
         _isSelecting = isSelecting
     }
 
-    private var layout: ProjectLayout {
-        selectedSavedView?.layout ?? (store.selectedProjectId.map { workPreferences.layout(projectID: $0) } ?? .board)
-    }
-
-    private var layoutSelection: Binding<ProjectLayout> {
-        Binding(get: { layout }, set: { layout in
-            guard let id = store.selectedProjectId else { return }
+    private func layoutSelection(_ current: ProjectLayout) -> Binding<ProjectLayout> {
+        Binding(get: { current }, set: { layout in
+            guard current != layout, let id = store.selectedProjectId else { return }
             do {
                 try workPreferences.setLayout(layout, projectID: id, viewID: selectedViewID)
             } catch { report(error) }
@@ -80,12 +76,17 @@ struct KanbanBoardView: View {
     }
 
     var body: some View {
-        projectSurface
-            .navigationTitle(store.selectedProject?.title ?? String(localized: "Projects"))
+        let project = store.selectedProject
+        let savedViews = workPreferences.views.filter { $0.projectID == project?.id }
+        let layout = savedViews.first(where: { $0.id == selectedViewID })?.layout
+            ?? project.map { workPreferences.layout(projectID: $0.id) } ?? .board
+        let controls = project.map { workControls($0, savedViews: savedViews) }
+        projectSurface(controls, layout: layout)
+            .navigationTitle(project?.title ?? String(localized: "Projects"))
             .toolbar {
-                kanbanToolbar
+                kanbanToolbar(controls, layout: layout)
             }
-            .focusedSceneValue(\.workspaceCommandContext, commandContext)
+            .focusedSceneValue(\.workspaceCommandContext, commandContext(layout: layout))
             .sheet(item: $addItemPresentation) { presentation in
                 AddProjectItemView(store: store, projectID: presentation.projectID, initialQuickEntry: presentation.quickEntry)
             }
@@ -106,7 +107,7 @@ struct KanbanBoardView: View {
                     HStack {
                         Spacer()
                         Button("Cancel") { showsSaveView = false }.keyboardShortcut(.cancelAction)
-                        Button("Save", action: saveCurrentView)
+                        Button("Save") { saveCurrentView(layout: layout) }
                             .keyboardShortcut(.defaultAction)
                             .disabled(viewName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
@@ -128,8 +129,8 @@ struct KanbanBoardView: View {
             }
     }
 
-    private var projectSurface: some View {
-        boardSurface.searchable(
+    private func projectSurface(_ controls: ProjectWorkControls?, layout: ProjectLayout) -> some View {
+        boardSurface(controls, layout: layout).searchable(
             text: $searchText,
             isPresented: $searchPresented,
             placement: .toolbar,
@@ -139,7 +140,7 @@ struct KanbanBoardView: View {
         .onExitCommand(perform: isQuickCreating ? { searchText = "" } : nil)
     }
 
-    private var boardSurface: some View {
+    private func boardSurface(_ controls: ProjectWorkControls?, layout: ProjectLayout) -> some View {
         VStack(spacing: 0) {
             OperationErrorBanner(
                 message: operationErrorMessage ?? store.operationErrorMessage,
@@ -156,22 +157,22 @@ struct KanbanBoardView: View {
                     .padding(12)
             }
 
-            if let project = store.selectedProject {
-                workControls(project)
-            }
+            if let controls { controls }
             if store.isLoading && store.projects.isEmpty {
                 loadingView
             } else if let error = store.error {
                 errorView(error)
+            } else if let controls {
+                selectedProjectContent(controls, layout: layout)
             } else {
-                selectedProjectContent
+                emptyView
             }
         }
         .frame(minHeight: 560)
     }
 
     @ToolbarContentBuilder
-    private var kanbanToolbar: some ToolbarContent {
+    private func kanbanToolbar(_ controls: ProjectWorkControls?, layout: ProjectLayout) -> some ToolbarContent {
         ToolbarItemGroup(placement: .secondaryAction) {
             Button(action: refresh) {
                 Label {
@@ -249,7 +250,7 @@ struct KanbanBoardView: View {
         if store.selectedProject != nil {
             ToolbarGroupBoundary(placement: .secondaryAction)
             ToolbarItem(placement: .secondaryAction) {
-                Picker("Project Layout", selection: layoutSelection) {
+                Picker("Project Layout", selection: layoutSelection(layout)) {
                     ForEach(ProjectLayout.allCases, id: \.self) { layout in
                         Text(layout.title).tag(layout)
                     }
@@ -261,10 +262,10 @@ struct KanbanBoardView: View {
                 .help("Change project layout")
             }
         }
-        if let project = store.selectedProject {
+        if let controls {
             ToolbarItem(placement: .secondaryAction) {
                 Menu {
-                    workControls(project).filterMenuContents
+                    controls.filterMenuContents
                 } label: {
                     Label("Filter", systemImage: workFilter.isActive
                           ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
@@ -288,10 +289,10 @@ struct KanbanBoardView: View {
                 .id(tablePreferenceID)
             }
         }
-        if let project = store.selectedProject {
+        if let controls {
             ToolbarItem(placement: .secondaryAction) {
                 Menu("Saved Views", systemImage: "ellipsis") {
-                    workControls(project).savedViewMenuContents
+                    controls.savedViewMenuContents
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -320,12 +321,12 @@ struct KanbanBoardView: View {
         return ProjectDisplayPreferences(projectID: projectID, viewID: selectedViewID).id
     }
 
-    private func workControls(_ project: Project) -> ProjectWorkControls {
+    private func workControls(_ project: Project, savedViews: [SavedProjectWorkView]) -> ProjectWorkControls {
         ProjectWorkControls(
             project: project, items: project.items,
-            matchingCount: filteredItems(for: project.items).count,
+            matchingItems: filteredItems(for: project.items),
             currentUserLogin: store.currentUserLogin,
-            savedViews: workPreferences.views.filter { $0.projectID == project.id }, selectedViewID: selectedViewID,
+            savedViews: savedViews, selectedViewID: selectedViewID,
             filter: $workFilter,
             searchText: Binding(get: { itemSearchText }, set: { searchText = $0 }),
             selectView: selectWorkView,
@@ -355,7 +356,7 @@ struct KanbanBoardView: View {
         selectedItemIDs.removeAll()
     }
 
-    private func saveCurrentView() {
+    private func saveCurrentView(layout: ProjectLayout) {
         guard let projectID = store.selectedProjectId else { return }
         let view = SavedProjectWorkView(projectID: projectID,
             name: viewName.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -394,7 +395,7 @@ struct KanbanBoardView: View {
         return String(localized: "Refresh Project — Updated \(updated)")
     }
 
-    private var commandContext: WorkspaceCommandContext {
+    private func commandContext(layout: ProjectLayout) -> WorkspaceCommandContext {
         var context = WorkspaceCommandContext(
             projectID: store.selectedProjectId,
             find: .init(id: "find", title: WorkspaceShortcut.find.title, shortcut: .find,
@@ -410,7 +411,7 @@ struct KanbanBoardView: View {
             )
         )
 
-        if store.selectedProject != nil { context.projectLayout = layoutSelection }
+        if store.selectedProject != nil { context.projectLayout = layoutSelection(layout) }
 
         context.toggleSelection = showsProjectEditingActions
             ? .init(
@@ -569,7 +570,7 @@ struct KanbanBoardView: View {
     }
 
     @ViewBuilder
-    private var selectedProjectContent: some View {
+    private func selectedProjectContent(_ controls: ProjectWorkControls, layout: ProjectLayout) -> some View {
         switch store.selectedProjectContentState {
         case .none:
             emptyView
@@ -579,10 +580,10 @@ struct KanbanBoardView: View {
             if layout == .table {
                 ProjectTableView(
                     project: project,
-                    items: filteredItems(for: project.items),
+                    items: controls.matchingItems,
                     store: store,
                     preferenceID: tablePreferenceID,
-                    workControls: workControls(project),
+                    workControls: controls,
                     collapsedGroups: $collapsedTableGroups,
                     isSelecting: $isSelecting,
                     selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID,
@@ -591,24 +592,24 @@ struct KanbanBoardView: View {
                 )
                 .id(tablePreferenceID)
             } else if layout == .roadmap {
-                roadmapContent(project)
+                roadmapContent(controls)
             } else {
-                boardContent(project)
+                boardContent(controls)
             }
         case .empty(let project, _, _):
-            if layout == .roadmap { roadmapContent(project) }
+            if layout == .roadmap { roadmapContent(controls) }
             else { emptyProjectView(project) }
         case .failed(let project, let message):
             projectErrorView(project, message: message)
         }
     }
 
-    private func roadmapContent(_ project: Project) -> some View {
+    private func roadmapContent(_ controls: ProjectWorkControls) -> some View {
         ProjectRoadmapView(
-            project: project, items: filteredItems(for: project.items), store: store,
+            project: controls.project, items: controls.matchingItems, store: store,
             preferenceID: tablePreferenceID, isSelecting: $isSelecting,
             selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID, showItemDetail: openItemDetail,
-            clearFilters: workControls(project).clearFilters, reportError: report
+            clearFilters: controls.clearFilters, reportError: report
         )
         .id(tablePreferenceID)
     }
@@ -649,14 +650,14 @@ struct KanbanBoardView: View {
     }
 
     private func filteredItems(for items: [ProjectItem]) -> [ProjectItem] {
-        workFilter.apply(to: items, currentUserLogin: store.currentUserLogin)
-            .matching(itemSearchText, currentUserLogin: store.currentUserLogin)
+        let filtered = workFilter.isActive ? workFilter.apply(to: items, currentUserLogin: store.currentUserLogin) : items
+        return itemSearchText.isEmpty ? filtered : filtered.matching(itemSearchText, currentUserLogin: store.currentUserLogin)
     }
 
-    private func boardContent(_ project: Project) -> some View {
+    private func boardContent(_ controls: ProjectWorkControls) -> some View {
         KanbanColumnsView(
-            store: store, project: project, items: filteredItems(for: project.items),
-            statuses: visibleStatuses(in: project), preferenceID: tablePreferenceID,
+            store: store, project: controls.project, items: controls.matchingItems,
+            statuses: visibleStatuses(in: controls.project), preferenceID: tablePreferenceID,
             emptyMessage: workFilter.isActive || !itemSearchText.isEmpty ? String(localized: "No matching items") : String(localized: "No items"),
             isSelecting: $isSelecting, selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID,
             showInspector: openItemDetail, reportError: report

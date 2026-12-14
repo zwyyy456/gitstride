@@ -29,6 +29,35 @@ struct ProjectTableRow: Identifiable {
     }
 }
 
+enum ProjectTableRows {
+    case grouped([ProjectTableGroup])
+    case flat([ProjectTableRow])
+
+    init(items: [ProjectItem], statuses: [StatusOption], groupsByStatus: Bool, sortOrder: [ProjectTableSort]) {
+        if groupsByStatus {
+            self = .grouped(ProjectTableGroup.make(items: items, statuses: statuses, sortOrder: sortOrder))
+        } else {
+            self = .flat(ProjectTableRow.ordered(items, by: sortOrder))
+        }
+    }
+
+    func visibleItemIDs(collapsed: Set<ProjectTableRow.ID>) -> [String] {
+        switch self {
+        case .grouped(let groups):
+            groups.lazy.filter { !collapsed.contains($0.id) }.flatMap(\.rows).compactMap { $0.id.itemID }
+        case .flat(let rows):
+            rows.compactMap { $0.id.itemID }
+        }
+    }
+}
+
+private extension ProjectTableRow {
+    static func ordered(_ items: [ProjectItem], by sortOrder: [ProjectTableSort]) -> [Self] {
+        let rows = items.map(Self.init(item:))
+        return sortOrder.isEmpty ? rows : rows.sorted(using: sortOrder)
+    }
+}
+
 struct ProjectTableGroup: Identifiable {
     let header: ProjectTableRow
     let rows: [ProjectTableRow]
@@ -42,7 +71,7 @@ struct ProjectTableGroup: Identifiable {
         return (statuses.map(Optional.some) + [nil]).compactMap { status in
             guard let items = buckets[status?.id], !items.isEmpty else { return nil }
             return Self(header: ProjectTableRow(status: status, count: items.count),
-                        rows: items.map(ProjectTableRow.init(item:)).sorted(using: sortOrder))
+                        rows: ProjectTableRow.ordered(items, by: sortOrder))
         }
     }
 }
