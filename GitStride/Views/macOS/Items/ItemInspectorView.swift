@@ -140,11 +140,8 @@ struct ItemDetailView: View {
                 }
             }
 
-            if !isInspectorPresented {
-                ToolbarGroupBoundary(placement: .primaryAction)
-                ToolbarItem(placement: .primaryAction) {
-                    inspectorToggle
-                }
+            ToolbarItem(placement: .primaryAction) {
+                inspectorToggle
             }
         }
         .inspector(isPresented: $isInspectorPresented) {
@@ -153,11 +150,6 @@ struct ItemDetailView: View {
                 reference: reference
             )
             .id(reference)
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    inspectorToggle
-                }
-            }
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
             } action: { width in
