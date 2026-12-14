@@ -3,7 +3,8 @@ import SwiftUI
 struct ProjectWorkControls: View {
     let project: Project
     let items: [ProjectItem]
-    let matchingCount: Int
+    let matchingItems: [ProjectItem]
+    private var matchingCount: Int { matchingItems.count }
     let currentUserLogin: String?
     let savedViews: [SavedProjectWorkView]
     let selectedViewID: String?
