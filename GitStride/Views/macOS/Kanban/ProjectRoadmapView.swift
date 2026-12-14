@@ -39,7 +39,7 @@ struct ProjectRoadmapView: View {
     @AppStorage private var zoom: RoadmapZoom
     @AppStorage private var groupsByStatus: Bool
     @AppStorage private var titleWidth: Double
-    @State private var showsOptions = false
+    @Binding var showsOptions: Bool
     @State private var horizontalOffset: CGFloat = 0
     @State private var todayRequest = 0
     @State private var today = RoadmapCalendar.today
@@ -57,6 +57,7 @@ struct ProjectRoadmapView: View {
 
     init(project: Project, items: [ProjectItem], store: ProjectStore, preferenceID: String,
          isSelecting: Binding<Bool>, selectedItemIDs: Binding<Set<String>>, currentItemID: Binding<String?>,
+         showsOptions: Binding<Bool>,
          showItemDetail: @escaping (ItemInspectorReference) -> Void,
          clearFilters: @escaping () -> Void, reportError: @escaping (Error) -> Void) {
         self.project = project
@@ -65,6 +66,7 @@ struct ProjectRoadmapView: View {
         _isSelecting = isSelecting
         _selectedItemIDs = selectedItemIDs
         _currentItemID = currentItemID
+        _showsOptions = showsOptions
         self.showItemDetail = showItemDetail
         self.clearFilters = clearFilters
         self.reportError = reportError
@@ -148,24 +150,6 @@ struct ProjectRoadmapView: View {
                 }
             }
         }
-        .toolbar {
-            ToolbarGroupBoundary(placement: .secondaryAction)
-            ToolbarItem(placement: .secondaryAction) {
-                Button("Today", action: goToToday)
-                    .disabled(!configured || items.isEmpty)
-            }
-            ToolbarGroupBoundary(placement: .secondaryAction)
-            ToolbarItemGroup(placement: .secondaryAction) {
-                Picker("Timeline Zoom", selection: $zoom) {
-                    ForEach(RoadmapZoom.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .frame(width: 110)
-                Button { showsOptions = true } label: {
-                    Label("Roadmap Options", systemImage: "slider.horizontal.3")
-                }
-                .help("Roadmap Options")
-            }
-        }
         .focusedSceneValue(\.roadmapCommands, RoadmapCommandContext(
             zoom: $zoom, today: goToToday, showOptions: { showsOptions = true }
         ))
@@ -220,6 +204,26 @@ struct ProjectRoadmapView: View {
         todayRequest += 1
     }
 
+    private var timelineControls: some View {
+        HStack(spacing: 8) {
+            Button("Today", action: goToToday)
+            ViewThatFits(in: .horizontal) {
+                zoomPicker.pickerStyle(.segmented).fixedSize()
+                zoomPicker.pickerStyle(.menu)
+            }
+        }
+        .controlSize(.small)
+        .padding(.horizontal, 8)
+    }
+
+    private var zoomPicker: some View {
+        Picker("Timeline Zoom", selection: $zoom) {
+            ForEach(RoadmapZoom.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
+        .accessibilityLabel("Timeline Zoom")
+    }
+
     // One vertical scroller owns both columns. Only the timeline scrolls horizontally;
     // its measured offset also positions the fixed date header.
     private func timeline(_ rows: [Row], width: CGFloat, startFieldID: String, endFieldID: String) -> some View {
@@ -241,7 +245,7 @@ struct ProjectRoadmapView: View {
 
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Text("Title").font(.headline).padding(.horizontal, 12)
+                timelineControls
                     .frame(width: leftWidth, height: 36, alignment: .leading)
                 Divider()
                 Color.clear.overlay(alignment: .leading) {
