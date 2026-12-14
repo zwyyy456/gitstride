@@ -10,7 +10,9 @@ struct MainWorkspaceView: View {
     @Binding var requestedMyWorkFilter: MyWorkFilter?
     @State private var editingSession = ItemEditingSession()
     @State private var destination: Destination = .project
-    @State private var detailPath = NavigationPath()
+    @State private var detailPath: [ItemInspectorReference] = []
+    @State private var projectFocusRequest: ProjectFocusRequest?
+    @FocusState private var sidebarFocused: Bool
     @State private var projectSearchText = ""
     @State private var isSelectingProjectItems = false
 
@@ -40,7 +42,8 @@ struct MainWorkspaceView: View {
                     case .project(let id):
                         guard let project = model.projectStore.project(id: id) else { return }
                         destination = .project
-                        detailPath = NavigationPath()
+                        detailPath = []
+                        projectFocusRequest = nil
                         Task { await model.projectStore.selectProject(project) }
                     case .myWork(let filter):
                         destination = .myWork(filter)
@@ -62,7 +65,7 @@ struct MainWorkspaceView: View {
                             guard let owner = model.projectStore.owners.first(where: { $0.id == id }) else { return }
                             navigate {
                                 destination = .project
-                                detailPath = NavigationPath()
+                                detailPath = []
                                 Task { await model.projectStore.selectOwner(owner) }
                             }
                         }
@@ -194,12 +197,26 @@ struct MainWorkspaceView: View {
                     }
                 }
             }
-            .modifier(SidebarKeyboardNavigation())
+            .focused($sidebarFocused)
+            .modifier(SidebarKeyboardNavigation(isFocused: sidebarFocused) {
+                guard destination == .project, detailPath.isEmpty,
+                      let id = model.projectStore.selectedProjectId else { return false }
+                projectFocusRequest = .first(id)
+                return true
+            })
             .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
             NavigationStack(path: Binding(
                 get: { detailPath },
-                set: { path in navigate { detailPath = path } }
+                set: { path in
+                    navigate {
+                        if destination == .project, path.isEmpty, let item = detailPath.last,
+                           item.projectID == model.projectStore.selectedProjectId {
+                            projectFocusRequest = .restore(item)
+                        }
+                        detailPath = path
+                    }
+                }
             )) {
                 Group {
                     switch destination {
@@ -209,6 +226,7 @@ struct MainWorkspaceView: View {
                             myWorkStore: model.myWorkStore,
                             toggleFollowing: { await model.toggleFollowing($0) },
                             showItemDetail: showItemDetail,
+                            focusRequest: $projectFocusRequest,
                             searchText: $projectSearchText,
                             isSelecting: $isSelectingProjectItems
                         )
@@ -246,7 +264,7 @@ struct MainWorkspaceView: View {
                 guard let project = model.projectStore.project(id: id) else { return }
                 navigate {
                     destination = .project
-                    detailPath = NavigationPath()
+                    detailPath = []
                     Task { await model.openProject(project) }
                 }
             },
@@ -254,7 +272,7 @@ struct MainWorkspaceView: View {
             openMyWork: { filter in navigate { destination = .myWork(filter) } },
             editItem: { reference, detail in
                 navigate {
-                    detailPath = NavigationPath([reference])
+                    detailPath = [reference]
                     editingSession.begin(reference, detail: detail)
                 }
             }
@@ -274,17 +292,19 @@ struct MainWorkspaceView: View {
                 await model.refreshFollowedProjects()
             }
         }
-        .onChange(of: model.projectStore.selectedProjectId) { _, _ in
+        .onChange(of: model.projectStore.selectedProjectId) { _, id in
+            if projectFocusRequest?.projectID != id { projectFocusRequest = nil }
             if destination == .project {
-                navigate { detailPath = NavigationPath() }
+                navigate { detailPath = [] }
             }
         }
         .onChange(of: model.projectStore.currentUserLogin) { _, login in
             Task { await model.activateMyWork(accountLogin: login) }
         }
         .onChange(of: destination) { _, destination in
-            detailPath = NavigationPath()
+            detailPath = []
             guard destination != .project else { return }
+            projectFocusRequest = nil
             projectSearchText = ""
             isSelectingProjectItems = false
         }
@@ -292,14 +312,14 @@ struct MainWorkspaceView: View {
             guard requested else { return }
             navigate {
                 destination = .project
-                detailPath = NavigationPath()
+                detailPath = []
             }
             requestsProjectBoard = false
         }
         .onChange(of: requestedContentEdit, initial: true) { _, request in
             guard let request else { return }
             navigate {
-                detailPath = NavigationPath([request.reference])
+                detailPath = [request.reference]
                 editingSession.begin(request.reference, detail: request.detail)
             }
             requestedContentEdit = nil
@@ -346,7 +366,7 @@ struct MainWorkspaceView: View {
     }
 
     private func showItemDetail(_ reference: ItemInspectorReference) {
-        navigate { detailPath = NavigationPath([reference]) }
+        navigate { detailPath = [reference] }
     }
 
     private func setFilterVisible(_ filter: MyWorkFilter, visible: Bool) {

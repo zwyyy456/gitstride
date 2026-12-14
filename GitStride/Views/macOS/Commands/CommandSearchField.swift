@@ -63,19 +63,16 @@ enum KeyboardInput {
 
 /// A window-local handler whose closure is refreshed with the owning SwiftUI surface.
 struct WorkspaceKeyHandler: NSViewRepresentable {
-    var onPointerDown: (() -> Void)? = nil
     let handle: (NSEvent) -> Bool
-    func makeNSView(context: Context) -> KeyView { KeyView(handle: handle, pointerDown: onPointerDown) }
-    func updateNSView(_ view: KeyView, context: Context) { view.handle = handle; view.pointerDown = onPointerDown }
+    func makeNSView(context: Context) -> KeyView { KeyView(handle: handle) }
+    func updateNSView(_ view: KeyView, context: Context) { view.handle = handle }
     static func dismantleNSView(_ view: KeyView, coordinator: ()) { view.stop() }
 
     final class KeyView: NSView {
         var handle: (NSEvent) -> Bool
-        var pointerDown: (() -> Void)?
         private var monitor: Any?
-        init(handle: @escaping (NSEvent) -> Bool, pointerDown: (() -> Void)?) {
+        init(handle: @escaping (NSEvent) -> Bool) {
             self.handle = handle
-            self.pointerDown = pointerDown
             super.init(frame: .zero)
         }
         required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -83,10 +80,9 @@ struct WorkspaceKeyHandler: NSViewRepresentable {
             super.viewDidMoveToWindow()
             stop()
             guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, let window = self.window, event.window === window,
                       window.isKeyWindow, window.attachedSheet == nil, !self.isHiddenOrHasHiddenAncestor else { return event }
-                if event.type == .leftMouseDown { self.pointerDown?(); return event }
                 guard !KeyboardInput.isEditingText else { return event }
                 return self.handle(event) ? nil : event
             }
@@ -176,24 +172,20 @@ extension FocusedValues {
     }
 }
 
-private struct WorkspaceSidebarScopeKey: FocusedValueKey { typealias Value = Bool }
-extension FocusedValues {
-    var workspaceSidebarScope: Bool? {
-        get { self[WorkspaceSidebarScopeKey.self] }
-        set { self[WorkspaceSidebarScopeKey.self] = newValue }
-    }
-}
-
-/// Navigation sidebars use arrows and Tab, not implicit type-to-select navigation.
+/// Keep Up/Down in the native list until the user enters the project.
 struct SidebarKeyboardNavigation: ViewModifier {
-    @FocusedValue(\.workspaceSidebarScope) private var isFocused
+    let isFocused: Bool
+    let enterProject: () -> Bool
+
     func body(content: Content) -> some View {
-        content.focusedValue(\.workspaceSidebarScope, true)
-            .background(WorkspaceKeyHandler { event in
-                guard isFocused == true,
-                      event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
-                      let text = event.characters, !text.isEmpty else { return false }
-                return text.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) }
-            })
+        content.background(WorkspaceKeyHandler { event in
+            guard isFocused,
+                  event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+            if event.specialKey == .rightArrow, !event.modifierFlags.contains(.shift) {
+                return enterProject()
+            }
+            guard let text = event.characters, !text.isEmpty else { return false }
+            return text.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) }
+        })
     }
 }
