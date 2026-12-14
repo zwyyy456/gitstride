@@ -550,14 +550,6 @@ struct CommandPaletteView: View {
         }
     }
 
-    private func layoutSymbol(_ layout: ProjectLayout) -> String {
-        switch layout {
-        case .board: "rectangle.3.group"
-        case .table: "tablecells"
-        case .roadmap: "chart.bar.xaxis"
-        }
-    }
-
     private func layoutKeywords(_ layout: ProjectLayout) -> String {
         switch layout {
         case .board: "layout board kanban 布局 看板"
@@ -605,7 +597,7 @@ struct CommandPaletteView: View {
                     add(
                         .init(
                             id: "layout:" + value.rawValue, title: layoutCommandTitle(value),
-                            keywords: layoutKeywords(value), symbol: layoutSymbol(value), group: .views, perform: { layout.wrappedValue = value }),
+                            keywords: layoutKeywords(value), symbol: value.symbol, group: .views, perform: { layout.wrappedValue = value }),
                         contextual: true, isCurrent: layout.wrappedValue == value
                     )
                 }

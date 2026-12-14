@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension ProjectLayout {
+    var symbol: String {
+        switch self {
+        case .board: "rectangle.split.3x1"
+        case .table: "tablecells"
+        case .roadmap: "calendar.day.timeline.left"
+        }
+    }
+}
+
 struct KanbanBoardView: View {
     @Bindable var store: ProjectStore
     @Bindable var myWorkStore: MyWorkStore
@@ -16,6 +26,7 @@ struct KanbanBoardView: View {
     @State private var addItemPresentation: AddItemPresentation?
     @State private var collapsedTableGroups: Set<ProjectTableRow.ID> = []
     @State private var currentItemID: String?
+    @State private var showsRoadmapOptions = false
     @State private var searchPresented = false
     @State private var selectedItemIDs: Set<String> = []
     @State private var isBulkWorking = false
@@ -56,9 +67,13 @@ struct KanbanBoardView: View {
     private var itemSearchText: String { isQuickCreating ? "" : searchText }
 
     private var showsProjectEditingActions: Bool {
+        hasProjectContent && store.selectedProject?.viewerCanUpdate == true
+    }
+
+    private var hasProjectContent: Bool {
         switch store.selectedProjectContentState {
-        case .content(let project, _, _), .empty(let project, _, _):
-            project.viewerCanUpdate
+        case .content, .empty:
+            true
         case .none, .loading, .failed:
             false
         }
@@ -171,8 +186,7 @@ struct KanbanBoardView: View {
         .frame(minHeight: 560)
     }
 
-    @ToolbarContentBuilder
-    private func kanbanToolbar(_ controls: ProjectWorkControls?, layout: ProjectLayout) -> some ToolbarContent {
+    private var projectActions: some ToolbarContent {
         ToolbarItemGroup(placement: .secondaryAction) {
             Button(action: refresh) {
                 Label {
@@ -207,6 +221,37 @@ struct KanbanBoardView: View {
                        action: toggleFollowingProject)
                     .labelStyle(.iconOnly)
                     .help(myWorkStore.isFollowing(project.id) ? String(localized: "Unfollow Project") : String(localized: "Follow Project"))
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func kanbanToolbar(_ controls: ProjectWorkControls?, layout: ProjectLayout) -> some ToolbarContent {
+        if #available(macOS 26.1, *) {
+            projectActions.visibilityPriority(.low)
+        } else {
+            projectActions
+        }
+
+        if let controls {
+            ToolbarGroupBoundary(placement: .secondaryAction)
+            ToolbarItem(placement: .secondaryAction) {
+                Picker("Project Layout", selection: layoutSelection(layout)) {
+                    ForEach(ProjectLayout.allCases, id: \.self) { layout in
+                        Image(systemName: layout.symbol)
+                            .accessibilityLabel(layout.title)
+                            .help(layout.title)
+                            .tag(layout)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel("Project Layout")
+            }
+            ToolbarGroupBoundary(placement: .secondaryAction)
+            ToolbarItemGroup(placement: .secondaryAction) {
+                viewControls(controls, layout: layout)
             }
         }
 
@@ -247,58 +292,6 @@ struct KanbanBoardView: View {
             }
         }
 
-        if store.selectedProject != nil {
-            ToolbarGroupBoundary(placement: .secondaryAction)
-            ToolbarItem(placement: .secondaryAction) {
-                Picker("Project Layout", selection: layoutSelection(layout)) {
-                    ForEach(ProjectLayout.allCases, id: \.self) { layout in
-                        Text(layout.title).tag(layout)
-                    }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityLabel("Project Layout")
-                .help("Change project layout")
-            }
-        }
-        if let controls {
-            ToolbarItem(placement: .secondaryAction) {
-                Menu {
-                    controls.filterMenuContents
-                } label: {
-                    Label("Filter", systemImage: workFilter.isActive
-                          ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .foregroundStyle(workFilter.isActive ? Color.accentColor : Color.primary)
-                }
-                .help("Filter items")
-                .accessibilityValue(workFilter.isActive ? String(localized: "Filters active") : String(localized: "No filters"))
-            }
-        }
-        if let project = store.selectedProject, layout != .roadmap {
-            ToolbarItem(placement: .secondaryAction) {
-                Group {
-                    if layout == .table {
-                        TableDisplayOptions(project: project, preferenceID: tablePreferenceID,
-                                            collapsedGroups: $collapsedTableGroups)
-                    } else if layout == .board {
-                        BoardDisplayOptions(project: project, preferenceID: tablePreferenceID,
-                                            visibleStatusIDs: visibleStatusBinding(project))
-                    }
-                }
-                .id(tablePreferenceID)
-            }
-        }
-        if let controls {
-            ToolbarItem(placement: .secondaryAction) {
-                Menu("Saved Views", systemImage: "ellipsis") {
-                    controls.savedViewMenuContents
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .help("Saved Views")
-            }
-        }
         if isSelecting {
             ToolbarGroupBoundary(placement: .primaryAction)
             ToolbarItem(placement: .primaryAction) {
@@ -310,6 +303,47 @@ struct KanbanBoardView: View {
             ToolbarSpacer(.flexible)
             DefaultToolbarItem(kind: .search)
         }
+    }
+
+    @ViewBuilder
+    private func viewControls(_ controls: ProjectWorkControls, layout: ProjectLayout) -> some View {
+        let project = controls.project
+        Menu {
+            controls.filterMenuContents
+        } label: {
+            Label("Filter", systemImage: workFilter.isActive
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                .foregroundStyle(workFilter.isActive ? Color.accentColor : Color.primary)
+        }
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+        .help("Filter items")
+        .accessibilityValue(workFilter.isActive ? String(localized: "Filters active") : String(localized: "No filters"))
+
+        Group {
+            switch layout {
+            case .board:
+                BoardDisplayOptions(project: project, preferenceID: tablePreferenceID,
+                                    visibleStatusIDs: visibleStatusBinding(project))
+            case .table:
+                TableDisplayOptions(project: project, preferenceID: tablePreferenceID,
+                                    collapsedGroups: $collapsedTableGroups)
+            case .roadmap:
+                Button("Roadmap Options", systemImage: "slider.horizontal.3") { showsRoadmapOptions = true }
+                    .disabled(!hasProjectContent)
+                    .help("Roadmap Options")
+            }
+        }
+        .id(tablePreferenceID)
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+
+        Menu("Saved Views", systemImage: selectedViewID == nil ? "bookmark" : "bookmark.fill") {
+            controls.savedViewMenuContents
+        }
+        .menuIndicator(.hidden)
+        .labelStyle(.iconOnly)
+        .help("Saved Views")
     }
 
     private var selectedSavedView: SavedProjectWorkView? {
@@ -510,7 +544,7 @@ struct KanbanBoardView: View {
     private var loadingView: some View {
         VStack(spacing: 16) {
             ProgressView()
-                .scaleEffect(1.2)
+                .controlSize(.large)
             Text("Loading project...")
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
@@ -608,7 +642,8 @@ struct KanbanBoardView: View {
         ProjectRoadmapView(
             project: controls.project, items: controls.matchingItems, store: store,
             preferenceID: tablePreferenceID, isSelecting: $isSelecting,
-            selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID, showItemDetail: openItemDetail,
+            selectedItemIDs: $selectedItemIDs, currentItemID: $currentItemID,
+            showsOptions: $showsRoadmapOptions, showItemDetail: openItemDetail,
             clearFilters: controls.clearFilters, reportError: report
         )
         .id(tablePreferenceID)
