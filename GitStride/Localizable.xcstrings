@@ -1143,6 +1143,7 @@
       }
     },
     "All Projects" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2084,6 +2085,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消"
+          }
+        }
+      }
+    },
+    "Cancel editing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel editing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消编辑"
           }
         }
       }
@@ -4225,6 +4242,22 @@
         }
       }
     },
+    "Editing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑"
+          }
+        }
+      }
+    },
     "Enable Automation" : {
       "localizations" : {
         "en" : {
@@ -4396,6 +4429,22 @@
         }
       }
     },
+    "Enter project from sidebar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter project from sidebar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从侧栏进入当前项目"
+          }
+        }
+      }
+    },
     "Enter this code in your browser:" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4467,6 +4516,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已展开"
+          }
+        }
+      }
+    },
+    "Extend selection" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extend selection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "扩展选择范围"
           }
         }
       }
@@ -4786,6 +4851,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关注"
+          }
+        }
+      }
+    },
+    "From the sidebar, Right enters the current project. On a board, Left and Right move between visible columns. Escape returns from item details. Tab moves between controls." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the sidebar, Right enters the current project. On a board, Left and Right move between visible columns. Escape returns from item details. Tab moves between controls."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在侧栏中按右方向键进入当前项目。在看板中，左右方向键切换可见列。按 Escape 从条目详情返回。Tab 键在控件之间移动。"
           }
         }
       }
@@ -5797,32 +5878,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "条目刷新失败：%@"
-          }
-        }
-      }
-    },
-    "Item shortcuts work outside text fields and editors." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "条目快捷键仅在文本输入框和编辑器之外生效。"
-          }
-        }
-      }
-    },
-    "Item shortcuts work outside text fields and editors. Select or open an item to act on it; available actions depend on the item and your permissions. C adds an item in an editable project view." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Item shortcuts work outside text fields and editors. Select or open an item to act on it; available actions depend on the item and your permissions. C adds an item in an editable project view."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "条目快捷键仅在文本输入框和编辑器之外生效。选中或打开条目后可对其操作，可用操作取决于条目及你的权限。在可编辑的项目视图中，按 C 可添加条目。"
           }
         }
       }
@@ -6913,6 +6968,22 @@
         }
       }
     },
+    "Move between items" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move between items"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在条目间移动"
+          }
+        }
+      }
+    },
     "Move Down" : {
       "localizations" : {
         "en" : {
@@ -7131,6 +7202,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导航"
+          }
+        }
+      }
+    },
+    "Navigation & Selection" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navigation & Selection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导航与选择"
           }
         }
       }
@@ -7528,6 +7615,7 @@
       }
     },
     "No open items" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7878,12 +7966,12 @@
         }
       }
     },
-    "On a board, Left and Right move between visible columns. Tab moves between controls." : {
+    "On boards and roadmaps, use the arrow keys to highlight an item before using item shortcuts." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在看板中，左右方向键切换可见列。Tab 键在控件之间移动。"
+            "value" : "在看板和路线图中，先用方向键高亮条目，再使用条目快捷键。"
           }
         }
       }
@@ -8087,6 +8175,22 @@
     },
     "Open Item Details" : {
       "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开条目详情"
+          }
+        }
+      }
+    },
+    "Open item details" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open item details"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10090,6 +10194,22 @@
         }
       }
     },
+    "Return from details or clear selection" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return from details or clear selection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从详情返回或清除选择"
+          }
+        }
+      }
+    },
     "Review" : {
       "localizations" : {
         "en" : {
@@ -10234,6 +10354,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存并重启 GitStride 后，服务设置才会生效。"
+          }
+        }
+      }
+    },
+    "Save changes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save changes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存修改"
           }
         }
       }
@@ -11013,6 +11149,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择项目，当前为%@"
+          }
+        }
+      }
+    },
+    "Select visible items" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select visible items"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全选当前可见条目"
           }
         }
       }
@@ -11837,6 +11989,22 @@
         }
       }
     },
+    "Submit Add to Project form" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Submit Add to Project form"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交“添加到项目”表单"
+          }
+        }
+      }
+    },
     "Submit Item" : {
       "localizations" : {
         "en" : {
@@ -11881,6 +12049,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂时无法购买支持项目。"
+          }
+        }
+      }
+    },
+    "Switch board columns" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch board columns"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换看板列"
           }
         }
       }
@@ -11975,6 +12159,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "语法帮助"
+          }
+        }
+      }
+    },
+    "Tab moves between controls. Pressing Escape from item details returns to the list and restores focus to that item." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab moves between controls. Pressing Escape from item details returns to the list and restores focus to that item."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab 键在控件之间移动。在条目详情页按 Escape 返回列表，并恢复焦点到原条目。"
           }
         }
       }
@@ -12676,6 +12876,54 @@
         }
       }
     },
+    "Toggle item in selection mode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle item in selection mode"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多选模式下切换当前条目选中"
+          }
+        }
+      }
+    },
+    "Toggle item selection" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle item selection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启多选或切换当前条目选中"
+          }
+        }
+      }
+    },
+    "Toggle Markdown preview" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toggle Markdown preview"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换 Markdown 预览"
+          }
+        }
+      }
+    },
     "Toggles selection" : {
       "localizations" : {
         "en" : {
@@ -13137,6 +13385,22 @@
         }
       }
     },
+    "Use the arrow keys to focus a card or roadmap item, select a table row, or open an item. Shortcuts depend on your permissions and are inactive while typing. Press C to add an item in an editable project view." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the arrow keys to focus a card or roadmap item, select a table row, or open an item. Shortcuts depend on your permissions and are inactive while typing. Press C to add an item in an editable project view."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在看板和路线图中用方向键定位条目，在表格中选中一行，或打开条目详情。可用操作取决于你的权限，输入文字时快捷键不生效。在可编辑的项目视图中按 C 可添加条目。"
+          }
+        }
+      }
+    },
     "Use the status and priority names from your project. For names with spaces, select the value in the full form instead." : {
       "localizations" : {
         "en" : {
@@ -13372,6 +13636,7 @@
       }
     },
     "Your followed projects have no open items." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
