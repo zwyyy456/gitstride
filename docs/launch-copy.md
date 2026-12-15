@@ -104,9 +104,54 @@ iOS App Store: https://apps.apple.com/app/gitstride/id6815105988
 
 ## 3. Reddit（`r/macapps` / `r/github` / `r/opensource`）
 
+### 3.1 `r/macapps`（符合 `[OS]` 前缀 + PCP 规范）
+
+> 注意：`r/macapps` 要求开源 App 标题以 `[OS]` 开头，正文遵循 **PCP（Problem / Comparison / Pricing）** 结构，并提供隐私政策等透明度链接。
+
+**Title：**
+
+```text
+[OS] GitStride – Free, native SwiftUI macOS client for GitHub Projects
+```
+
+**Body：**
+
+```markdown
+**Problem:**
+Using GitHub Projects in the browser every day feels slow and fragmented—too many tabs, slow round-trips, scattered cross-repo work, and built-in PR automation can't wait until *all* linked closing PRs are merged before marking an issue Done.
+
+**Comparison:**
+- **vs. GitHub Projects (Web):** GitStride keeps GitHub Projects as the single source of truth, but adds a menu bar popover for quick capture (`> title repo:owner/repo @me #bug`), local snapshot caching, full keyboard navigation (`⌘K`, single-key actions, multi-select, `Esc` focus restoration), a cross-repo "My Work" inbox, and an optional self-hostable Cloudflare Worker for multi-PR status automation. GitHub's web UI still wins on admin settings, GitHub Enterprise Server support, and full parity with newer GitHub web features.
+- **vs. Linear:** Linear is still far more polished for large teams, cycles, integrations, and real-time collaboration. GitStride is for developers who want a fast, native macOS keyboard workflow without leaving GitHub or hitting free-tier issue caps.
+
+**Pricing & Links:**
+100% free and open source (MIT). Runs on macOS 14+ (supports OAuth Device Flow or reusing existing `gh` CLI credentials; credentials are stored in macOS Keychain, no telemetry or third-party tracking). Companion iOS app is also available.
+
+- GitHub: https://github.com/zwyyy456/gitstride
+- macOS Releases: https://github.com/zwyyy456/gitstride/releases
+- Website: https://gitstride.hyperseek.tech
+- Privacy Policy: https://gitstride.hyperseek.tech/privacy
+- iOS App Store: https://apps.apple.com/app/gitstride/id6815105988
+```
+
+**中文对照：**
+
+> **问题（Problem）：**
+> 每天在浏览器里用 GitHub Projects 很割裂也偏慢——标签页一堆、每次操作都要等网络往返、跨仓库待办分散，内置 PR 自动化也做不到「等所有关联 closing PR 合并后才标记为 Done」。
+>
+> **竞品对比（Comparison）：**
+> - **对比 GitHub Projects 网页版：** GitStride 以 GitHub Projects 为唯一数据源，但补上了菜单栏快速创建弹窗（`> title repo:owner/repo @me #bug`）、本地快照缓存、完整键盘导航（`⌘K`、单键操作、多选、`Esc` 返回恢复焦点）、跨仓库「我的工作」收件箱，以及可选可自部署的 Cloudflare Worker 多 PR 状态自动化。GitHub 网页版在后台管理设置、GHES 支持以及第一时间跟进最新网页特性方面依然更强。
+> - **对比 Linear：** Linear 在大型团队协作、Cycles、第三方集成和实时协作体验上依然更成熟。GitStride 适合想留在 GitHub 生态、不受免费版 Issue 配额限制、又希望有顺手原生 macOS 键盘流的开发者。
+>
+> **价格与链接（Pricing & Links）：**
+> 完全免费且采用 MIT 开源。支持 macOS 14+（OAuth 设备码登录或复用本机 `gh` CLI 凭据；凭据存于 macOS 钥匙串，无遥测或第三方追踪），同时提供配套 iOS 客户端。
+
+---
+
+### 3.2 `r/github` / `r/opensource`
+
 **标题选项：**
 
-- `r/macapps`: `I built GitStride – a free, open-source native SwiftUI macOS & iOS client for GitHub Projects`
 - `r/github`: `I moved from Linear back to GitHub Projects, got tired of the web UI, and built an open-source native client`
 - `r/opensource`: `GitStride (MIT) – Native SwiftUI macOS & iOS client for GitHub Projects with optional Cloudflare Worker PR automation`
 
@@ -129,6 +174,7 @@ It's MIT licensed and free. Runs on macOS 14+ (OAuth Device Flow or existing `gh
 - macOS Releases: https://github.com/zwyyy456/gitstride/releases
 - iOS App Store: https://apps.apple.com/app/gitstride/id6815105988
 - Website: https://gitstride.hyperseek.tech
+- Privacy Policy: https://gitstride.hyperseek.tech/privacy
 
 Feedback and workflow suggestions are welcome.
 ```
