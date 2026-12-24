@@ -8,6 +8,7 @@ struct ItemDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
     @State private var showsPreview = false
+    @State private var editAfterLoading = false
     @State private var isInspectorPresented = true
     @State private var inspectorWidth: CGFloat = 300
     @State private var pendingInspectorWidthUpdate: Task<Void, Never>?
@@ -19,9 +20,17 @@ struct ItemDetailView: View {
 
     private var item: ProjectItem? { store.item(for: reference) }
     private var isRefreshing: Bool { store.isRefreshingItem(reference) }
-    private var canEdit: Bool {
-        store.canEditItemContent(reference) && !isRefreshing && !isArchiving && !editingSession.isEditing
-            && item?.contentId.flatMap { store.pendingContentEdits[$0] } == nil
+    private var canRequestEdit: Bool {
+        guard let contentID = item?.contentId else { return false }
+        return !isRefreshing && !isArchiving && !editingSession.isEditing && store.pendingContentEdits[contentID] == nil
+    }
+    private var canEdit: Bool { canRequestEdit && store.canEditItemContent(reference) }
+    private var loadingReference: ItemInspectorReference? {
+        guard canRequestEdit, let item else { return nil }
+        switch store.itemDetailState(for: item) {
+        case .idle, .loading: return reference
+        case .loaded, .failed: return nil
+        }
     }
     private var canArchive: Bool {
         item != nil && store.canEditProject(id: reference.projectID)
@@ -66,7 +75,8 @@ struct ItemDetailView: View {
             minHeight: 520
         )
         .navigationTitle(item?.displayTitle ?? String(localized: "Item"))
-        .onExitCommand(perform: allowsOpeningNewWindow && !editingSession.isEditing ? { dismiss() } : nil)
+        .background(WorkspaceKeyHandler(handle: handleDetailShortcut))
+        .onExitCommand(perform: exitCommand)
         .toolbar {
             if editingSession.reference == reference {
                 ToolbarItem(placement: .principal) {
@@ -120,8 +130,7 @@ struct ItemDetailView: View {
 
             if editingSession.reference == reference {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Cancel") { _ = editingSession.finishBeforeLeaving(in: store) }
-                        .keyboardShortcut(.cancelAction)
+                    Button("Cancel") { editingSession.finishBeforeLeaving(in: store) }
                 }
                 ToolbarGroupBoundary(placement: .primaryAction)
                 ToolbarItem(placement: .primaryAction) {
@@ -133,7 +142,6 @@ struct ItemDetailView: View {
             } else {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Edit", systemImage: "pencil", action: editItem)
-                        .keyboardShortcut("e", modifiers: .command)
                         .labelStyle(.iconOnly)
                         .disabled(!canEdit)
                         .help("Edit title and description")
@@ -169,10 +177,16 @@ struct ItemDetailView: View {
                   item.contentId.flatMap({ store.pendingContentEdits[$0] }) == nil else { return }
             await store.loadItemDetail(for: item)
         }
+        .onChange(of: loadingReference) { previous, _ in
+            guard editAfterLoading else { return }
+            editAfterLoading = false
+            if previous == reference { editItem() }
+        }
         .onChange(of: editingSession.reference) { _, _ in
             showsPreview = false
         }
         .onDisappear {
+            editAfterLoading = false
             pendingInspectorWidthUpdate?.cancel()
         }
     }
@@ -236,6 +250,33 @@ struct ItemDetailView: View {
 
     private func openInNewWindow() {
         openWindow(id: "item-detail", value: reference)
+    }
+
+    private var exitCommand: (() -> Void)? {
+        if editingSession.reference == reference {
+            return {
+                guard (NSApp.keyWindow?.firstResponder as? NSTextInputClient)?.hasMarkedText() != true else { return }
+                editingSession.finishBeforeLeaving(in: store)
+            }
+        }
+        return allowsOpeningNewWindow && !editingSession.isEditing ? { dismiss() } : nil
+    }
+
+    // Text editors handle Escape through onExitCommand. Reading and preview can have no focused view.
+    private func handleDetailShortcut(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if modifiers.isEmpty, event.keyCode == 53, let exitCommand {
+            if !event.isARepeat { exitCommand() }
+            return true
+        }
+        guard modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "e" else { return false }
+        if loadingReference != nil {
+            editAfterLoading = true
+            return true
+        }
+        guard canEdit else { return false }
+        editItem()
+        return true
     }
 
     private func editItem() {
